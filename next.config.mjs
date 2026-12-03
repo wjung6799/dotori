@@ -28,7 +28,12 @@ const nextConfig = {
   // on the home page instead of a 404. Not permanent, so browsers and search
   // engines don't cache it if the page ever comes back.
   async redirects() {
-    return [{ source: '/reviews', destination: '/', permanent: false }];
+    return [
+      { source: '/reviews', destination: '/', permanent: false },
+      // The handbook was revised in December 2026; old links (and any copy of
+      // the earlier enrollment form still open in a browser) get the current one.
+      { source: '/docs/family-handbook-2026-27.pdf', destination: '/docs/family-handbook-2026-12.pdf', permanent: false },
+    ];
   },
   async rewrites() {
     if (!API_BASE_URL) return [];

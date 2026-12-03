@@ -417,7 +417,7 @@ function SurveyForm() {
                 {/* The handbook itself, one click away — nobody should have to
                     attest to a document they were never handed. */}
                 <a
-                  href="/docs/family-handbook-2026-27.pdf"
+                  href="/docs/family-handbook-2026-12.pdf"
                   target="_blank"
                   rel="noopener"
                   style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}
