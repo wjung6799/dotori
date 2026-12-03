@@ -380,11 +380,14 @@ const NEW_PILL = {
 // out with the built-in sheet's cells: same classes, same colours, but columns
 // and blocks come from the data. Seats arrive with the page, so nothing is
 // fetched here.
-function CatalogWeek({ days, t, lang }) {
+function CatalogWeek({ days, dayIndexes, t, lang }) {
   if (!days.some((col) => col.length > 0)) {
     return <p style={{ color: '#6b5b47', margin: 0 }}>{t.scheduleEmpty}</p>;
   }
   const ko = lang === 'ko';
+  // Which day each column is (an empty Saturday is left out when a Sunday has
+  // classes). Older payloads without it are Mon→ in order.
+  const heads = days.map((_, i) => t.days[Array.isArray(dayIndexes) ? dayIndexes[i] : i]);
   return (
     <div className="lit-week-wrap">
       {/* The stylesheet's grid is the built-in sheet's six columns. Here the
@@ -396,7 +399,7 @@ function CatalogWeek({ days, t, lang }) {
         className="lit-week"
         style={{ gridTemplateColumns: `repeat(${days.length}, 1fr)`, minWidth: Math.round((860 / 6) * days.length) }}
       >
-        {t.days.slice(0, days.length).map((d, i) => (
+        {heads.map((d, i) => (
           <div className="lit-day-head" key={d} style={{ gridColumn: i + 1, gridRow: 1 }}>{d}</div>
         ))}
         {days.map((blocks, i) =>
@@ -603,7 +606,7 @@ export default function LiteracyClient({ schedule }) {
             })}
           </div>
           {catalog ? (
-            <CatalogWeek days={catalog.days} t={t} lang={lang} />
+            <CatalogWeek days={catalog.days} dayIndexes={catalog.dayIndexes} t={t} lang={lang} />
           ) : (
           <div className="lit-week-wrap">
             <div className="lit-week">
