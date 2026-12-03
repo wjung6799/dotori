@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getGlobal, getTeam } from '@/lib/cms';
+import { getGlobal } from '@/lib/cms';
 import { getGoogleReviews } from '@/lib/googleReviews';
 import AnnouncementPopup from '@/components/AnnouncementPopup';
 import GoogleReviews from '@/components/GoogleReviews';
@@ -12,11 +12,7 @@ export default async function HomePage() {
   // The reviews request runs alongside the CMS reads and is served from Next's
   // data cache for an hour. It never throws: null (no keys yet, or Google
   // failed) just means the reviews section doesn't render.
-  const [c, founders, googleReviews] = await Promise.all([
-    getGlobal('homePage'),
-    getTeam({ homeOnly: true }),
-    getGoogleReviews(),
-  ]);
+  const [c, googleReviews] = await Promise.all([getGlobal('homePage'), getGoogleReviews()]);
   const TRUST = (c.trustItems || []).map((t) => [t.title, t.body]);
   return (
     <>
@@ -120,24 +116,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Founders */}
-      <section className="container" style={{ maxWidth: 1000, margin: '56px auto' }}>
-        <h2 style={{ textAlign: 'center', color: '#4a3c28', marginBottom: '2rem' }}>{c.foundersHeading}</h2>
-        <div style={{ display: 'grid', gap: '2rem', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
-          {founders.map((f) => (
-            <FounderCard
-              key={f.id}
-              img={f.photo?.url || f.photoUrl}
-              name={f.name}
-              role={f.role}
-              body={f.homeBlurb}
-              imgPosition={f.imgPosition || 'center'}
-            />
-          ))}
-        </div>
-        <p style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-          <Link href="/team" style={{ color: '#8b7355', fontWeight: 600 }}>Read more about our team →</Link>
-        </p>
+      {/* Press. The founders' cards that used to sit above this were taken off
+          the home page in December 2026; the team is on /team and /about. */}
+      <section className="container" style={{ maxWidth: 1000, margin: '24px auto 56px' }}>
         <PressFeature compact />
       </section>
 
@@ -160,21 +141,6 @@ export default async function HomePage() {
       {/* Dismissible announcement; it decides on the client whether to show. */}
       <AnnouncementPopup />
     </>
-  );
-}
-
-function FounderCard({ img, name, role, body, imgPosition = 'center' }) {
-  return (
-    <div style={{ background: '#fff8f0', borderRadius: 18, padding: '2rem', boxShadow: '0 8px 20px rgba(139,115,85,0.08)', textAlign: 'center' }}>
-      <img
-        src={img}
-        alt={name}
-        style={{ width: 128, height: 128, borderRadius: '50%', objectFit: 'cover', objectPosition: imgPosition, margin: '0 auto 1rem' }}
-      />
-      <h3 style={{ color: '#4a3c28', marginBottom: '0.2rem' }}>{name}</h3>
-      <div style={{ color: '#8b7355', fontWeight: 600, marginBottom: '0.9rem' }}>{role}</div>
-      <p style={{ color: '#6b5b47', textAlign: 'left' }}>{body}</p>
-    </div>
   );
 }
 
