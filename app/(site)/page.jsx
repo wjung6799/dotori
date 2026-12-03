@@ -3,6 +3,7 @@ import { getGlobal, getTeam } from '@/lib/cms';
 import { getGoogleReviews } from '@/lib/googleReviews';
 import AnnouncementPopup from '@/components/AnnouncementPopup';
 import GoogleReviews from '@/components/GoogleReviews';
+import InstagramFeed from '@/components/InstagramFeed';
 import PressFeature from '@/components/PressFeature';
 
 export const dynamic = 'force-dynamic';
@@ -143,6 +144,8 @@ export default async function HomePage() {
       {/* What families say: Google reviews. Renders nothing until
           GOOGLE_PLACES_API_KEY and GOOGLE_PLACE_ID are set, or if Google fails. */}
       <GoogleReviews data={googleReviews} />
+
+      <InstagramFeed />
 
       {/* Closing CTA */}
       <section style={{ background: 'linear-gradient(135deg, #f8f6f3 0%, #efe7dd 100%)', padding: '56px 0', textAlign: 'center', marginTop: 40 }}>
