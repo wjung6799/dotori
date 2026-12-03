@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 
 // English Literacy page: diagnostic-based placement into four levels, with an
@@ -112,35 +112,32 @@ const T = {
       levels: 'Acorn · Sprout · Sapling · Oak',
       after2: '.',
     },
+    // Stacked full-width cards; the left bar and tag colour alternate down
+    // the list. meta is shown in small caps, joined with dots.
     cards: [
       {
         title: 'Core Literacy',
-        tag: 'Foundational Course',
-        body: 'Vocabulary, reading, and writing taught and applied as one connected flow. Intensive comprehension strategies and structured genre writing build strong, durable literacy.',
-        materials: 'Materials · In-house curriculum, Spectrum Reading/Writing',
-        footer: 'Placed by reading level · 80 min / week',
+        tag: 'Structured Reading & Writing Instruction',
+        body: 'A systematic, step-by-step course in sentence construction, reading comprehension, written responses, and writing across genres. Students learn how to organize ideas, support answers with text evidence, and plan, draft, revise, and edit their work.',
+        meta: ['80 min / week', 'Acorn–Oak', 'Placement by reading level'],
       },
       {
         title: 'Book Club',
-        tag: 'Reading & Discussion',
-        body: 'Students read full books, building vocabulary in context alongside literary thinking and writing. Rotating roles build responsibility, leadership, and the ability to express ideas clearly.',
-        materials: 'Materials · In-house Book Club curriculum',
-        footer: 'Placed by reading level · 80 min / week',
+        tag: 'Read · Discuss · Think',
+        body: 'Using full books as a starting point, students build vocabulary, literary and nonfiction comprehension skills, speaking and discussion skills, critical thinking, and background knowledge. Guided book talks help students explain their ideas and listen to different perspectives.',
+        meta: ['80 min / week', 'Acorn–Oak', 'Placement by reading level'],
       },
       {
         title: 'Vocabulary Builders',
         tag: 'Word Study',
-        body: 'Students learn new words in context and how words are built from prefixes, roots, and suffixes, so they can figure out unfamiliar words on their own. Lessons connect English word parts to Korean, turning both languages into tools for understanding.',
-        materials: 'Materials · Sadlier Vocabulary Workshop, Word Roots, in-house',
-        footer: 'Sprout & Sapling · 80 min / week',
+        body: 'Students expand vocabulary through context, word relationships, prefixes, roots, and suffixes.',
+        meta: ['80 min / week', 'Sprout & Sapling'],
       },
       {
         title: "Writer's Workshop",
-        tag: 'Publishing Project',
-        body: 'Each student writes at their own pace, guided from first idea to final draft, with the goal of publishing a real book with an ISBN and being credited as a co-author.',
-        materials: '',
-        note: 'Sapling level and above only',
-        footer: 'Self-paced · 120 min / week',
+        tag: 'From Manuscript to Published Book',
+        body: 'Students write and revise original manuscripts with individual teacher guidance. They have the opportunity for formal publication in a real book with an ISBN, credited as co-authors.',
+        meta: ['120 min / week', 'Sapling & above'],
       },
     ],
     tableTitle: 'Placement Levels',
@@ -217,32 +214,27 @@ const T = {
     cards: [
       {
         title: '맞춤 문해력 수업',
-        tag: '기본 과정',
-        body: '어휘·독해·작문을 하나의 흐름으로 엮어 배우고 적용합니다. 체계적인 독해 전략과 장르별 글쓰기 훈련으로 탄탄한 문해력을 키웁니다.',
-        materials: '교재 · 자체 제작 · Spectrum Reading/Writing',
-        footer: '읽기 레벨별 편성 · 주 1회 80분',
+        tag: '체계적인 읽기·쓰기 수업',
+        body: '문장 구성, 독해, 서술형 답안 쓰기, 장르별 글쓰기를 단계별로 체계적으로 배우는 과정입니다. 생각을 정리하는 법, 본문 근거로 답을 뒷받침하는 법, 그리고 계획·초안·수정·퇴고로 이어지는 글쓰기 과정을 익힙니다.',
+        meta: ['주 80분', 'Acorn–Oak', '읽기 레벨별 배정'],
       },
       {
         title: '북클럽',
-        tag: '완독·토론 수업',
-        body: '한 권의 책을 함께 읽으며 문맥 속 어휘, 문학적 사고, 글쓰기를 통합적으로 훈련합니다. 학생마다 역할을 맡아 책임감과 리더십을 기르고, 자기 생각을 조리 있게 표현하는 연습을 합니다.',
-        materials: '교재 · 북클럽 전용 자체 제작',
-        footer: '읽기 레벨별 편성 · 주 1회 80분',
+        tag: '읽고 · 토론하고 · 생각하기',
+        body: '한 권의 책을 출발점으로 어휘력, 문학·비문학 독해력, 말하기와 토론 능력, 비판적 사고력, 배경지식을 키웁니다. 선생님이 이끄는 책 토론을 통해 자기 생각을 설명하고 다른 관점에 귀 기울이는 법을 배웁니다.',
+        meta: ['주 80분', 'Acorn–Oak', '읽기 레벨별 배정'],
       },
       {
         title: 'Vocabulary Builders',
         tag: '어휘 학습',
-        body: '문맥 속에서 새 단어를 익히고, 접두사·어근·접미사로 단어가 만들어지는 원리를 배워 낯선 단어도 스스로 뜻을 짐작할 수 있게 합니다. 영어의 단어 구성 요소를 한국어와 연결해, 두 언어 모두를 이해의 도구로 삼습니다.',
-        materials: '교재 · Sadlier Vocabulary Workshop · Word Roots · 자체 제작',
-        footer: 'Sprout · Sapling 레벨 · 주 1회 80분',
+        body: '문맥, 단어 사이의 관계, 접두사·어근·접미사를 통해 어휘력을 넓힙니다.',
+        meta: ['주 80분', 'Sprout · Sapling'],
       },
       {
         title: '출판 워크샵',
-        tag: '출판 프로젝트',
-        body: '학생마다 자기 속도에 맞춰 첫 아이디어부터 최종 원고까지 지도를 받으며 글을 씁니다. ISBN이 부여된 실제 책을 출판하고 공동저자로 이름을 올리는 것이 목표입니다.',
-        materials: '',
-        note: 'Sapling 단계 이상만 수강 가능',
-        footer: '개별 진도 · 주 1회 120분',
+        tag: '원고에서 출판까지',
+        body: '선생님의 개별 지도를 받으며 자신만의 원고를 쓰고 다듬습니다. ISBN이 부여된 실제 책으로 정식 출판하고 공동저자로 이름을 올릴 기회가 있습니다.',
+        meta: ['주 120분', 'Sapling 이상'],
       },
     ],
     tableTitle: '단계별 편성 기준',
@@ -475,18 +467,25 @@ export default function LiteracyClient({ schedule }) {
         background: linear-gradient(135deg, #8b7355, #a0856b); color: #fff; border-color: transparent;
     }
 
-    .lit-cards { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 2rem 0 3rem; }
+    .lit-cards { display: flex; flex-direction: column; gap: 1.1rem; margin: 2rem 0 3rem; }
     .lit-card {
-        background: #fff; border-radius: 14px; padding: 1.5rem;
-        border-top: 3px solid #8b7355; box-shadow: 0 8px 20px rgba(139,115,85,0.08);
-        display: flex; flex-direction: column;
+        background: #fff; border-radius: 14px; padding: 1.4rem 1.75rem 1.3rem;
+        border-left: 6px solid var(--lit-accent); box-shadow: 0 8px 20px rgba(139,115,85,0.08);
     }
-    .lit-card h3 { color: #4a3c28; margin: 0 0 0.15rem; font-size: 1.15rem; }
-    .lit-card .lit-tag { color: #b3622e; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.7rem; }
-    .lit-card p { color: #6b5b47; font-size: 0.92rem; line-height: 1.55; margin: 0; flex: 1; }
-    .lit-card .lit-meta { border-top: 1px solid #eee6da; margin-top: 0.9rem; padding-top: 0.6rem; font-size: 0.78rem; color: #a0906f; }
-    .lit-card .lit-meta + .lit-meta { border-top: none; margin-top: 0.25rem; padding-top: 0; }
-    .lit-card .lit-note { color: #b3622e; font-weight: 700; font-size: 0.82rem; }
+    .lit-card.green { --lit-accent: #6b7d57; --lit-accent-text: #5f7049; }
+    .lit-card.tan { --lit-accent: #c4955a; --lit-accent-text: #b07a3c; }
+    .lit-card h3 { color: #3a322a; margin: 0 0 0.3rem; font-size: 1.55rem; }
+    .lit-card .lit-tag { color: var(--lit-accent-text); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 0.65rem; }
+    .lit-card p { color: #4f463c; font-size: 1rem; line-height: 1.6; margin: 0; }
+    .lit-card .lit-meta {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; margin-top: 1rem;
+        font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #7d7368;
+    }
+    .lit-card .lit-meta .lit-dot { color: #b5aa9c; }
+    @media (max-width: 600px) {
+        .lit-card { padding: 1.2rem 1.25rem 1.1rem; }
+        .lit-card h3 { font-size: 1.3rem; }
+    }
 
     .lit-section-title { color: #4a3c28; font-size: 1.5rem; margin: 0 0 1rem; }
 
@@ -547,14 +546,19 @@ export default function LiteracyClient({ schedule }) {
 
           {/* Course cards */}
           <div className="lit-cards">
-            {t.cards.map((c) => (
-              <div className="lit-card" key={c.title}>
+            {t.cards.map((c, i) => (
+              <div className={`lit-card ${i % 2 === 0 ? 'green' : 'tan'}`} key={c.title}>
                 <h3>{c.title}</h3>
                 <div className="lit-tag">{c.tag}</div>
                 <p>{c.body}</p>
-                {c.note ? <div className="lit-meta lit-note">{c.note}</div> : null}
-                {c.materials ? <div className="lit-meta">{c.materials}</div> : null}
-                <div className="lit-meta">{c.footer}</div>
+                <div className="lit-meta">
+                  {c.meta.map((m, k) => (
+                    <Fragment key={m}>
+                      {k > 0 ? <span className="lit-dot" aria-hidden="true">·</span> : null}
+                      <span>{m}</span>
+                    </Fragment>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
