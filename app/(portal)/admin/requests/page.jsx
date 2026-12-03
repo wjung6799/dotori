@@ -34,6 +34,11 @@ function statusPill(status) {
   return 'pill info';
 }
 
+// Who raised the request. Families now ask for seats themselves, and the office
+// reads a family's own ask differently from an instructor's recommendation.
+const isFamily = (r) => r.source === 'family';
+const askedBy = (r) => (isFamily(r) ? 'requested by the family' : `asked by ${r.tutorName || 'an instructor'}`);
+
 export default function AdminRequestsPage() {
   const [filter, setFilter] = useState('pending'); // pending is the only status anyone acts on
   const [requests, setRequests] = useState(null); // null = still loading
@@ -44,6 +49,9 @@ export default function AdminRequestsPage() {
   const [declining, setDeclining] = useState(''); // id of the request whose reason box is open
   const [reason, setReason] = useState('');
   const [paidIds, setPaidIds] = useState({}); // id -> "already paid offline"
+  // id -> "email the invoice now". Unset means the default for its source: on
+  // for a family's own ask (they are waiting for it), off for an instructor's.
+  const [sendIds, setSendIds] = useState({});
   const [busyId, setBusyId] = useState('');
 
   useEffect(() => {
@@ -99,6 +107,11 @@ export default function AdminRequestsPage() {
           type: 'ok',
           text: `Declined — ${request.studentName} was not placed in ${request.class.name}.`,
         });
+      } else if (data.invoice && data.emailed) {
+        setMsg({
+          type: 'ok',
+          text: `Approved. Invoice ${data.invoice.number} for ${money(data.invoice.subtotalCents)} was emailed to the family and is in their portal.`,
+        });
       } else if (data.invoice) {
         setMsg({
           type: 'ok',
@@ -129,7 +142,7 @@ export default function AdminRequestsPage() {
         <div>
           <h1>Placement requests</h1>
           <p className="lede">
-            What instructors have proposed, waiting on the office.
+            Seats instructors have proposed and families have asked for, waiting on the office.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -152,7 +165,8 @@ export default function AdminRequestsPage() {
       </div>
 
       <p className="muted small" style={{ marginTop: 0, marginBottom: '1.1rem' }}>
-        Instructors propose a placement when they think a student is ready for a class.
+        Instructors propose a placement when they think a student is ready for a class, and
+        families can ask for a seat from their portal. Either way the office decides the level.
         Approving one creates the enrollment <em>and</em> raises an invoice the family pays
         themselves in their portal — nobody has to chase them for a check.
       </p>
@@ -175,7 +189,7 @@ export default function AdminRequestsPage() {
             <span className="ico">📭</span>
             <p>
               {filter === 'pending'
-                ? 'Nothing waiting. Instructors will show up here as they propose placements.'
+                ? 'Nothing waiting. Requests from instructors and families will show up here.'
                 : `No ${filter} requests yet.`}
             </p>
           </div>
@@ -188,13 +202,24 @@ export default function AdminRequestsPage() {
         const busy = busyId === r.id;
         const free = !r.class.priceCents;
         const alreadyPaid = paidIds[r.id] === true;
+        const fromFamily = isFamily(r);
+        const wantsEmail = sendIds[r.id] ?? fromFamily;
+        // Nothing to email when no invoice will be raised.
+        const emailMoot = alreadyPaid || free;
 
         return (
           <div className="card" key={r.id}>
             <div className="card-head">
-              <h2>{r.studentName}</h2>
+              <h2>
+                {r.studentName}
+                {fromFamily ? (
+                  <span className="pill info" style={{ marginLeft: '0.5rem', verticalAlign: 'middle' }}>
+                    Family request
+                  </span>
+                ) : null}
+              </h2>
               <span className="small muted">
-                asked by {r.tutorName || 'an instructor'} · <LocalTime iso={r.createdAt} />
+                {askedBy(r)} · <LocalTime iso={r.createdAt} />
               </span>
             </div>
 
@@ -221,7 +246,9 @@ export default function AdminRequestsPage() {
             {r.note ? (
               <div className="row" style={{ marginTop: '0.9rem' }}>
                 <div className="main">
-                  <div className="muted small">Instructor&rsquo;s note</div>
+                  <div className="muted small">
+                    {fromFamily ? 'Family’s note' : 'Instructor’s note'}
+                  </div>
                   <div>{r.note}</div>
                 </div>
               </div>
@@ -240,7 +267,9 @@ export default function AdminRequestsPage() {
                   <div className="muted small">
                     {alreadyPaid
                       ? 'Marked paid offline — no invoice will go out.'
-                      : "Approving raises this as an invoice in the family's portal."}
+                      : wantsEmail
+                        ? "Approving raises this as an invoice in the family's portal and emails it to them."
+                        : "Approving raises this as an invoice in the family's portal."}
                   </div>
                 </div>
                 <div className="meta strong nowrap">{money(r.class.priceCents)}</div>
@@ -260,7 +289,9 @@ export default function AdminRequestsPage() {
                   placeholder="Class is full — put her on the waitlist for winter."
                 />
                 <div className="hint">
-                  Saved on the request so the instructor knows what happened.
+                  {fromFamily
+                    ? 'Saved on the request. The family will see this reason in their portal.'
+                    : 'Saved on the request so the instructor knows what happened.'}
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
                   <button
@@ -298,7 +329,13 @@ export default function AdminRequestsPage() {
                   type="button"
                   className="btn btn-accent btn-sm"
                   disabled={busy}
-                  onClick={() => decide(r, { action: 'approve', markPaid: alreadyPaid })}
+                  onClick={() =>
+                    decide(r, {
+                      action: 'approve',
+                      markPaid: alreadyPaid,
+                      sendInvoice: !emailMoot && wantsEmail,
+                    })
+                  }
                 >
                   {busy ? 'Approving…' : 'Approve'}
                 </button>
@@ -330,6 +367,26 @@ export default function AdminRequestsPage() {
                   />
                   Already paid (Zelle/cash) — skip the invoice
                 </label>
+                <label
+                  className="small muted"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    cursor: emailMoot ? 'not-allowed' : 'pointer',
+                    opacity: emailMoot ? 0.5 : 1,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={!emailMoot && wantsEmail}
+                    disabled={busy || emailMoot}
+                    onChange={(e) =>
+                      setSendIds((prev) => ({ ...prev, [r.id]: e.target.checked }))
+                    }
+                  />
+                  Email the invoice to the family now
+                </label>
               </div>
             )}
           </div>
@@ -351,7 +408,7 @@ export default function AdminRequestsPage() {
                     {r.studentName} — {r.class.name}
                   </div>
                   <div className="meta">
-                    {r.family.name} · asked by {r.tutorName || 'an instructor'}
+                    {r.family.name} · {askedBy(r)}
                     {r.decidedAt ? (
                       <>
                         {' · '}

@@ -7,8 +7,9 @@ import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 export const dynamic = 'force-dynamic';
 
 // GET /api/admin/enrollment-requests?status=pending
-// The office's queue of instructor proposals. Pending first, because that is
-// the only status anyone needs to act on.
+// The office's queue of placement requests, from instructors and from families
+// asking for a seat themselves. Pending first, because that is the only status
+// anyone needs to act on.
 export async function GET(request) {
   if (!(await getAdminUser())) return forbidden();
 
@@ -30,6 +31,8 @@ export async function GET(request) {
   return Response.json({
     requests: requests.map((r) => ({
       id: String(r._id),
+      // Older requests predate the field and lean() skips defaults.
+      source: r.source || 'tutor',
       tutorName: r.tutorName,
       studentName: r.studentName,
       note: r.note,

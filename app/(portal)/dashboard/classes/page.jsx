@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 
-// Group classes are placed by the school, not self-served: a student is put in a
-// level after their assessment, and the office records the enrollment. So this
-// page is read-only — what your students are in, and what is running this term.
-// Booking a 1:1 session is the one thing families do for themselves; that lives
-// at /dashboard/booking.
+// Group classes are placed by the school: the office decides which level fits.
+// So a family does not enrol here, it REQUESTS a seat. The request joins the
+// office's placement queue, and approving it is what creates the enrollment and
+// the invoice (emailed, and waiting under Billing). Nothing on this page charges
+// anyone.
+// Private and semi-private lessons are a separate thing, bought as session
+// packages and booked at /dashboard/booking, so those cards only point there.
 
 
 const CATEGORY_ORDER = ['reading', 'writing', 'korean', 'summer', '1on1'];
@@ -28,25 +30,59 @@ const quarterLabel = (q) => {
   return season.charAt(0).toUpperCase() + season.slice(1) + ' ' + year;
 };
 
+// Profile names are saved untrimmed, while the server compares trimmed ones.
+const clean = (s) => String(s || '').trim();
+
 export default function ClassesPage() {
   const [classes, setClasses] = useState(null); // null = loading
   const [enrollments, setEnrollments] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [students, setStudents] = useState(null); // null = profile not loaded, so no requesting
   const [error, setError] = useState('');
+  const [msg, setMsg] = useState(null); // page-level result: { type, text }
+
+  // The one catalog card whose request form is open, and that form's fields.
+  const [openId, setOpenId] = useState('');
+  const [formStudent, setFormStudent] = useState('');
+  const [formNote, setFormNote] = useState('');
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [withdrawingId, setWithdrawingId] = useState('');
+
+  const loadRequests = useCallback(async () => {
+    try {
+      const res = await fetch('/api/family/enrollment-requests');
+      if (!res.ok) return;
+      const data = await res.json();
+      setRequests(data.requests || []);
+    } catch {
+      // A failed reload keeps the last list; the server still refuses duplicates.
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [clsRes, enrRes] = await Promise.all([
+        const [clsRes, enrRes, reqRes, profRes] = await Promise.all([
           fetch('/api/classes'),
           fetch('/api/family/enrollments'),
+          fetch('/api/family/enrollment-requests'),
+          fetch('/api/family/profile'),
         ]);
         if (cancelled) return;
         const clsData = clsRes.ok ? await clsRes.json() : { classes: [] };
         const enrData = enrRes.ok ? await enrRes.json() : { enrollments: [] };
+        const reqData = reqRes.ok ? await reqRes.json().catch(() => ({})) : {};
+        const profData = profRes.ok ? await profRes.json().catch(() => null) : null;
         if (cancelled) return;
         setClasses(clsData.classes || []);
         setEnrollments((enrData.enrollments || []).filter((e) => e.paymentStatus !== 'refunded'));
+        setRequests(reqData.requests || []);
+        if (profData?.user) {
+          const names = (profData.user.students || []).map((s) => clean(s.name)).filter(Boolean);
+          setStudents([...new Set(names)]);
+        }
       } catch {
         if (!cancelled) {
           setClasses([]);
@@ -66,6 +102,27 @@ export default function ClassesPage() {
 
   const enrolledIds = new Set(enrollments.map(classIdOf).filter(Boolean));
 
+  // Students who cannot be offered for a class: already seated, or already
+  // waiting on a request (from us or from an instructor).
+  const takenFor = (classId) => {
+    const taken = new Set();
+    for (const en of enrollments) if (classIdOf(en) === classId) taken.add(clean(en.studentName));
+    for (const r of requests) if (r.status === 'pending' && r.classId === classId) taken.add(clean(r.studentName));
+    return taken;
+  };
+
+  // Only the latest ask per student and class matters: an old decline is noise
+  // once a newer request is waiting or the student has since been placed.
+  // Approved ones are left out because they already show as enrollments above.
+  const seen = new Set();
+  const openRequests = [];
+  for (const r of requests) {
+    const key = `${clean(r.studentName)}|${r.classId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (r.status === 'pending' || r.status === 'declined') openRequests.push(r);
+  }
+
   // Group the catalog by category, keeping the school's own ordering.
   const groups = [];
   for (const key of CATEGORY_ORDER) {
@@ -74,6 +131,82 @@ export default function ClassesPage() {
   }
   const other = (classes || []).filter((c) => !CATEGORY_ORDER.includes(c.category));
   if (other.length) groups.push({ key: 'other', label: 'Other classes', classes: other });
+
+  function openForm(classId, available) {
+    setOpenId(classId);
+    setFormStudent(available.length === 1 ? available[0] : '');
+    setFormNote('');
+    setFormError('');
+  }
+
+  function closeForm() {
+    setOpenId('');
+    setFormStudent('');
+    setFormNote('');
+    setFormError('');
+  }
+
+  async function submitRequest(e, c) {
+    e.preventDefault();
+    if (busy) return;
+    if (!formStudent) {
+      setFormError('Pick which student the seat is for.');
+      return;
+    }
+    setBusy(true);
+    setFormError('');
+    setMsg(null);
+    try {
+      const res = await fetch('/api/family/enrollment-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId: String(c._id), studentName: formStudent, note: formNote.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 201) {
+        closeForm();
+        setMsg({
+          type: 'ok',
+          text: "Request sent. The school will review it, and you'll get an invoice by email once the seat is confirmed.",
+        });
+        loadRequests();
+        // The confirmation sits at the top of the page, usually off-screen from
+        // the catalog card that was just used.
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        // 409s (already in the class, already requested, full) come back as a
+        // plain sentence worth showing as is.
+        setFormError(data.error || 'Could not send that request.');
+      }
+    } catch {
+      setFormError('Could not reach the server. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function withdraw(r) {
+    if (withdrawingId) return;
+    setWithdrawingId(r.id);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/family/enrollment-requests?id=${encodeURIComponent(r.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setMsg({ type: 'ok', text: `Withdrawn. ${r.studentName}'s request for ${r.className} is cancelled.` });
+      } else {
+        // A 404 usually means the school decided it in the meantime.
+        setMsg({ type: 'err', text: data.error || 'Could not withdraw that request.' });
+      }
+      loadRequests();
+    } catch {
+      setMsg({ type: 'err', text: 'Could not reach the server. Please try again.' });
+    } finally {
+      setWithdrawingId('');
+    }
+  }
 
   return (
     <>
@@ -90,6 +223,7 @@ export default function ClassesPage() {
       </div>
 
       {error ? <div className="notice err">{error}</div> : null}
+      {msg ? <div className={`notice ${msg.type}`}>{msg.text}</div> : null}
 
       {/* ── What my students are in ─────────────────────────────── */}
       <section className="card">
@@ -106,8 +240,8 @@ export default function ClassesPage() {
           <div className="empty">
             <span className="ico" aria-hidden="true">📚</span>
             <p>
-              No group classes yet. Placement happens after your child&rsquo;s assessment — talk to
-              us and we&rsquo;ll find the right level.
+              No group classes yet. Request a seat in a class below and the school will confirm the
+              level fits, or talk to us and we&rsquo;ll help you find the right one.
             </p>
           </div>
         ) : (
@@ -133,17 +267,59 @@ export default function ClassesPage() {
         )}
       </section>
 
-      {/* ── The term's catalog, for reference ───────────────────── */}
+      {/* ── Seats asked for, not yet placed ─────────────────────── */}
+      {openRequests.length > 0 ? (
+        <section className="card">
+          <div className="card-head">
+            <h2>Your requests</h2>
+          </div>
+          <div className="stack">
+            {openRequests.map((r) => (
+              <div className="row" key={r.id}>
+                <span className="main">
+                  <span className="strong">{r.studentName}</span>
+                  <span className="meta">
+                    {' · '}
+                    {r.className}
+                    {r.schedule ? ` · ${r.schedule}` : ''}
+                  </span>
+                  {r.status === 'declined' && r.declineReason ? (
+                    <div className="meta small">From the school: {r.declineReason}</div>
+                  ) : null}
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <span className={`pill nowrap ${r.status === 'pending' ? 'warn' : 'mute'}`}>
+                    {r.status === 'pending' ? 'Waiting for the school' : 'Not placed'}
+                  </span>
+                  {/* An instructor's proposal is theirs to withdraw, not ours. */}
+                  {r.status === 'pending' && r.source === 'family' ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={withdrawingId === r.id}
+                      onClick={() => withdraw(r)}
+                    >
+                      {withdrawingId === r.id ? 'Withdrawing…' : 'Withdraw'}
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* ── The term's catalog ──────────────────────────────────── */}
       <section className="card">
         <div className="card-head">
           <h2>This term at Dotori</h2>
         </div>
 
         <p className="muted small" style={{ marginTop: 0 }}>
-          Students are placed into a level after their assessment, so classes aren&rsquo;t signed up
-          for online. If one looks right for your child, mention it at your next session or{' '}
-          <Link href="/contact">contact the school</Link> and we&rsquo;ll sort out the placement and
-          the tuition together.
+          See a class that looks right for your child? Request a seat here. The school checks that
+          the level fits and confirms the seat; the invoice then arrives by email and in{' '}
+          <Link href="/dashboard/billing">Billing</Link>. Not sure which level?{' '}
+          <Link href="/contact">Contact the school</Link> and we&rsquo;ll help.
         </p>
 
         {classes === null ? (
@@ -171,12 +347,21 @@ export default function ClassesPage() {
               </h3>
               <div className="grid-2">
                 {g.classes.map((c) => {
+                  const id = String(c._id);
                   const taken = c.manualEnrolled ?? c.enrolledCount ?? 0;
                   const full = taken >= (c.capacity ?? 0);
-                  const mine = enrolledIds.has(String(c._id));
+                  const mine = enrolledIds.has(id);
+                  const isPrivate = c.category === '1on1';
+                  const blocked = takenFor(id);
+                  const available = (students || []).filter((n) => !blocked.has(n));
+                  const noStudents = students !== null && students.length === 0;
+                  // No button when the class is full, when the profile could not
+                  // be read, or when every student is already in or waiting.
+                  const canRequest = !isPrivate && !full && students !== null && (noStudents || available.length > 0);
+                  const isOpen = openId === id;
                   return (
                     <div
-                      key={String(c._id)}
+                      key={id}
                       style={{
                         background: 'var(--surface-2)',
                         border: `1px solid ${mine ? 'var(--accent)' : 'var(--line-soft)'}`,
@@ -209,9 +394,87 @@ export default function ClassesPage() {
                         <div style={{ height: '0.5rem' }} />
                       )}
 
-                      <span className={`pill ${full ? 'err' : 'ok'}`}>
-                        {full ? 'Full' : `${Math.max(0, (c.capacity ?? 0) - taken)} of ${c.capacity} seats open`}
-                      </span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.5rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span className={`pill ${full ? 'err' : 'ok'}`}>
+                          {full ? 'Full' : `${Math.max(0, (c.capacity ?? 0) - taken)} of ${c.capacity} seats open`}
+                        </span>
+                        {isPrivate ? (
+                          <Link href="/dashboard/credits" className="small">
+                            Booked with session credits →
+                          </Link>
+                        ) : canRequest && !isOpen ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => openForm(id, available)}
+                          >
+                            Request a seat
+                          </button>
+                        ) : null}
+                      </div>
+
+                      {isOpen && canRequest ? (
+                        noStudents ? (
+                          <div style={{ marginTop: '0.8rem' }}>
+                            <p className="small" style={{ margin: '0 0 0.5rem' }}>
+                              Add your child under <Link href="/dashboard/students">My students</Link>{' '}
+                              first, then come back to request the seat.
+                            </p>
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={closeForm}>
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <form onSubmit={(e) => submitRequest(e, c)} style={{ marginTop: '0.8rem' }}>
+                            <div className="field">
+                              <label htmlFor={`rq-student-${id}`}>Student</label>
+                              <select
+                                id={`rq-student-${id}`}
+                                value={formStudent}
+                                onChange={(e) => setFormStudent(e.target.value)}
+                                disabled={busy}
+                                required
+                              >
+                                <option value="">Select a student…</option>
+                                {available.map((n) => (
+                                  <option key={n} value={n}>
+                                    {n}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="field">
+                              <label htmlFor={`rq-note-${id}`}>Note for the school (optional)</label>
+                              <textarea
+                                id={`rq-note-${id}`}
+                                rows={3}
+                                maxLength={500}
+                                value={formNote}
+                                onChange={(e) => setFormNote(e.target.value)}
+                                disabled={busy}
+                                placeholder="Their current level or last class, or anything you'd like to ask."
+                              />
+                            </div>
+                            {formError ? <div className="notice err">{formError}</div> : null}
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !formStudent}>
+                                {busy ? 'Sending…' : 'Send request'}
+                              </button>
+                              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={closeForm}>
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        )
+                      ) : null}
                     </div>
                   );
                 })}

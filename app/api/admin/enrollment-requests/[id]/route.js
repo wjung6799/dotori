@@ -3,15 +3,25 @@ import dbConnect from '@/lib/db';
 import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class';
-import { createClassInvoice, findOpenEnrollmentInvoice, addSeatToInvoice } from '@/lib/invoicing';
+import {
+  createClassInvoice,
+  findOpenEnrollmentInvoice,
+  addSeatToInvoice,
+  sendInvoiceEmail,
+} from '@/lib/invoicing';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
-// PATCH /api/admin/enrollment-requests/:id  body { action: 'approve'|'decline', reason?, markPaid? }
+// PATCH /api/admin/enrollment-requests/:id
+//   body { action: 'approve'|'decline', reason?, markPaid?, sendInvoice? }
 // Approving is the moment a seat becomes real and a family becomes billable, so
 // it does three things at once: create the Enrollment, raise the Invoice, and
 // close the request. Declining just records why.
+//
+// sendInvoice emails the bill as part of the approval. A family that asked for
+// the seat is waiting on exactly that email, so it defaults on for them; an
+// instructor's proposal keeps the old behaviour (the office sends by hand).
 export async function PATCH(request, { params }) {
   const admin = await getAdminUser();
   if (!admin) return forbidden();
@@ -79,6 +89,8 @@ export async function PATCH(request, { params }) {
 
   // markPaid means the money already arrived offline, so no bill goes out.
   const markPaid = body?.markPaid === true;
+  const fromFamily = (req.source || 'tutor') === 'family';
+  const sendInvoice = typeof body?.sendInvoice === 'boolean' ? body.sendInvoice : fromFamily;
 
   const enrollment = await Enrollment.create({
     userId: req.userId,
@@ -87,7 +99,9 @@ export async function PATCH(request, { params }) {
     quarter: cls.quarter,
     paymentStatus: markPaid ? 'paid' : 'pending',
     amountPaid: Number(cls.price) || 0,
-    notes: `Approved from ${req.tutorName || 'instructor'} request`,
+    notes: fromFamily
+      ? 'Approved from family request'
+      : `Approved from ${req.tutorName || 'instructor'} request`,
     ...(markPaid ? { paidAt: new Date() } : {}),
   });
 
@@ -114,6 +128,24 @@ export async function PATCH(request, { params }) {
     }
   }
 
+  // Same send as the invoices console: the bill as it stands now (a merged
+  // sibling invoice goes out whole), stamped so the console shows it was sent.
+  // Best-effort: the seat and the bill are already real, and the office can
+  // still press Send from the invoices page if this fails.
+  let emailed = false;
+  if (sendInvoice && invoice && !markPaid) {
+    try {
+      const summary = (invoice.items.find((it) => it.kind === 'tuition')?.description || '').split(' — ')[0];
+      if (await sendInvoiceEmail(invoice, summary)) {
+        invoice.sentAt = new Date();
+        await invoice.save();
+        emailed = true;
+      }
+    } catch (err) {
+      console.error('Invoice email failed approving request', id, invoice.number, err?.message || err);
+    }
+  }
+
   req.status = 'approved';
   req.decidedBy = adminName;
   req.decidedAt = new Date();
@@ -125,6 +157,7 @@ export async function PATCH(request, { params }) {
     ok: true,
     status: 'approved',
     invoice: invoice ? { number: invoice.number, subtotalCents: invoice.subtotalCents } : null,
+    emailed,
     invoiceNote: markPaid
       ? 'Marked paid — no invoice raised.'
       : invoice
