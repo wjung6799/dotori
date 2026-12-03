@@ -2,9 +2,13 @@
 // pages. Every fact below is copied from the published piece; a new feature is
 // one more entry. No quotes from the article and no praise it didn't print.
 // The publication's name is set in text on purpose: we don't use their logo.
-const PRESS_FEATURES = [
+// person: the team member the piece is about, as named in the CMS; the Our
+// Team page lists the piece on that person's profile.
+export const PRESS_FEATURES = [
   {
     publication: 'Voyage Washington Magazine',
+    person: 'Yesol Jung',
+    monthYear: 'November 2026',
     headline: 'Meet Yesol Jung of Dotori School',
     section: 'Local Stories',
     date: 'November 4, 2026',
@@ -13,6 +17,12 @@ const PRESS_FEATURES = [
     linkText: 'Read the interview',
   },
 ];
+
+// The pieces about one team member, for their profile on the Our Team page.
+export function pressFor(name) {
+  const n = String(name || '').trim().toLowerCase();
+  return n ? PRESS_FEATURES.filter((f) => f.person && f.person.toLowerCase() === n) : [];
+}
 
 // Server-safe (no hooks, no client JS). One feature renders as a single strip;
 // several wrap into a row inside the same strip.

@@ -1,4 +1,5 @@
 import { getGlobal, getTeam } from '@/lib/cms';
+import { pressFor } from '@/components/PressFeature';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +68,17 @@ export default async function TeamPage() {
                   <li key={i}>
                     <strong>{d.label}</strong>
                     {d.value ? <>: {d.value}</> : null}
+                  </li>
+                ))}
+                {/* Press about this person, as one more line in the same
+                    "Label: value" style as the CMS details above. */}
+                {pressFor(m.name).map((f) => (
+                  <li key={f.url}>
+                    <strong>Press</strong>: Featured in{' '}
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" style={{ color: '#6b5b47', textDecoration: 'underline' }}>
+                      <em>{f.publication}</em>
+                    </a>{' '}
+                    ({f.monthYear})
                   </li>
                 ))}
               </ul>
