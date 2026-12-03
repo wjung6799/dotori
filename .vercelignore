@@ -1,0 +1,20 @@
+# The Vercel CLI does not read .gitignore: it applies only this file plus its
+# own short built-in list (.next, node_modules, .git, .env.local, ...). Without
+# these lines the verification build caches below are uploaded as source, and
+# one rewritten webpack cache file alone is over 400 MB.
+
+# Build output from alternate distDirs (see NEXT_DIST_DIR in next.config.mjs)
+.next-*
+
+# Local agent and dev tooling
+.devguard
+.devdiary
+.checkmate
+.nitpicker
+.agents
+skills-lock.json
+
+# Local-only files
+media
+scripts/_*
+*.pdf
