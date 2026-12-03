@@ -14,7 +14,7 @@
 .agents
 skills-lock.json
 
-# Local-only files
+# Local-only files (root-level PDFs only: public/assets/pdf must still deploy)
 media
 scripts/_*
-*.pdf
+/*.pdf

@@ -1,8 +1,39 @@
 import dbConnect from '@/lib/db';
 import Class from '@/lib/models/Class';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
+import { legacyPlacement } from '@/lib/literacySlots';
 
 export const dynamic = 'force-dynamic';
+
+// A class's public-timetable placement, carried into the new term so a term
+// built by copying keeps its grid. A Fall 2026 class that predates placements
+// has only a scheduleKey; its cell on the built-in sheet fills the blanks, so
+// copying Fall 2026 forward arrives already placed. Anything the source class
+// set itself wins over the sheet.
+function timetableCopy(c) {
+  const own = {
+    scheduleSlots: (c.scheduleSlots || []).map(({ day, start, end }) => ({ day, start, end })),
+    level: c.level || '',
+    gradeBand: c.gradeBand || '',
+    scheduleTitle: c.scheduleTitle || '',
+    scheduleTitleKo: c.scheduleTitleKo || '',
+    scheduleNote: c.scheduleNote || '',
+    scheduleNoteKo: c.scheduleNoteKo || '',
+    scheduleOrder: Number(c.scheduleOrder) || 0,
+    // Never carried: a class is not new in the term it was copied into.
+    scheduleNew: false,
+  };
+  const legacy = own.scheduleSlots.length === 0 && c.scheduleKey ? legacyPlacement(c.scheduleKey) : null;
+  if (!legacy) return own;
+  return {
+    ...own,
+    scheduleSlots: legacy.scheduleSlots,
+    level: own.level || legacy.level,
+    gradeBand: own.gradeBand || legacy.gradeBand,
+    scheduleTitle: own.scheduleTitle || legacy.scheduleTitle,
+    scheduleTitleKo: own.scheduleTitleKo || legacy.scheduleTitleKo,
+  };
+}
 
 // POST /api/admin/classes/duplicate  body { fromQuarter, toQuarter }
 // Copies a whole term's catalog into the next one. Setting up a new quarter
@@ -55,7 +86,11 @@ export async function POST(request) {
         earlyBirdPrice: c.earlyBirdPrice,
         onlineFeeCents: c.onlineFeeCents,
         capacity: c.capacity,
-        scheduleKey: c.scheduleKey,
+        // scheduleKey is NOT carried over: it ties a class to a cell of the
+        // built-in Fall 2026 sheet, and a second term holding the same key
+        // would feed its seat count into that cell. The copy's placement comes
+        // from scheduleSlots instead (filled from the key just below).
+        ...timetableCopy(c),
         // Enrollment counts and manual overrides belong to the old term.
         manualEnrolled: null,
         active: c.active,

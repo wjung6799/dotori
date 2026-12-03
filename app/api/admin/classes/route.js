@@ -2,6 +2,7 @@ import dbConnect from '@/lib/db';
 import Class from '@/lib/models/Class';
 import Enrollment from '@/lib/models/Enrollment';
 import { defaultOnlineFeeCents } from '@/lib/pricing';
+import { cleanTimetableFields } from '@/lib/timetable';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -60,6 +61,11 @@ export async function POST(request) {
         { status: 400 },
       );
     }
+    // Placement on the public timetable, its "New" pill (scheduleNew, a strict
+    // boolean) and its order among same-time classes (scheduleOrder); absent
+    // keys take the schema defaults (not on the timetable, not New, order 0).
+    const timetable = cleanTimetableFields(body);
+    if (timetable.error) return Response.json({ error: timetable.error }, { status: 400 });
     await dbConnect();
     const cls = await Class.create({
       name,
@@ -86,6 +92,7 @@ export async function POST(request) {
           : Math.max(0, Math.round(Number(body.onlineFeeCents))),
       capacity: capacity || 20,
       scheduleKey: scheduleKey || '',
+      ...timetable.fields,
     });
     return Response.json({ ok: true, class: cls });
   } catch (err) {

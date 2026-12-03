@@ -1,16 +1,21 @@
 import Link from 'next/link';
 import { getGlobal, getTeam } from '@/lib/cms';
-
-// Real parent testimonials go here (e.g. pulled from the Google Business Profile).
-// Leave empty and the section stays hidden; we never ship placeholder quotes.
-// Shape: { quote, name, detail }  e.g. { quote: '…', name: 'Grace K.', detail: '★★★★★ · Google' }
-const TESTIMONIALS = [];
+import { getGoogleReviews } from '@/lib/googleReviews';
+import AnnouncementPopup from '@/components/AnnouncementPopup';
+import GoogleReviews from '@/components/GoogleReviews';
+import PressFeature from '@/components/PressFeature';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const c = await getGlobal('homePage');
-  const founders = await getTeam({ homeOnly: true });
+  // The reviews request runs alongside the CMS reads and is served from Next's
+  // data cache for an hour. It never throws: null (no keys yet, or Google
+  // failed) just means the reviews section doesn't render.
+  const [c, founders, googleReviews] = await Promise.all([
+    getGlobal('homePage'),
+    getTeam({ homeOnly: true }),
+    getGoogleReviews(),
+  ]);
   const TRUST = (c.trustItems || []).map((t) => [t.title, t.body]);
   return (
     <>
@@ -132,27 +137,12 @@ export default async function HomePage() {
         <p style={{ textAlign: 'center', marginTop: '1.5rem' }}>
           <Link href="/team" style={{ color: '#8b7355', fontWeight: 600 }}>Read more about our team →</Link>
         </p>
+        <PressFeature compact />
       </section>
 
-      {/* Testimonials (only renders once real quotes are added above) */}
-      {TESTIMONIALS.length > 0 && (
-        <section className="container" style={{ maxWidth: 1000, margin: '56px auto' }}>
-          <h2 style={{ textAlign: 'center', color: '#4a3c28', marginBottom: '2rem' }}>What families say</h2>
-          <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
-            {TESTIMONIALS.map((t, i) => (
-              <figure key={i} style={{ background: '#fff', borderRadius: 16, padding: '1.75rem', boxShadow: '0 8px 20px rgba(139,115,85,0.08)', margin: 0 }}>
-                <blockquote style={{ color: '#4a3c28', fontSize: '1.05rem', lineHeight: 1.6, marginBottom: '1rem' }}>
-                  “{t.quote}”
-                </blockquote>
-                <figcaption style={{ color: '#6b5b47', fontWeight: 600 }}>
-                  {t.name}
-                  {t.detail ? <span style={{ display: 'block', fontWeight: 400, color: '#9b8b77', fontSize: '0.88rem' }}>{t.detail}</span> : null}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* What families say: Google reviews. Renders nothing until
+          GOOGLE_PLACES_API_KEY and GOOGLE_PLACE_ID are set, or if Google fails. */}
+      <GoogleReviews data={googleReviews} />
 
       {/* Closing CTA */}
       <section style={{ background: 'linear-gradient(135deg, #f8f6f3 0%, #efe7dd 100%)', padding: '56px 0', textAlign: 'center', marginTop: 40 }}>
@@ -163,6 +153,9 @@ export default async function HomePage() {
           </p>
         </div>
       </section>
+
+      {/* Dismissible announcement; it decides on the client whether to show. */}
+      <AnnouncementPopup />
     </>
   );
 }

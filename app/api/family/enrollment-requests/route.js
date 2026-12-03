@@ -3,7 +3,9 @@ import dbConnect from '@/lib/db';
 import Class from '@/lib/models/Class';
 import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
+import RegistrationWindow from '@/lib/models/RegistrationWindow';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { registrationRefusal } from '@/lib/registration';
 import { sendEnrollmentRequestAlert } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
@@ -104,6 +106,13 @@ export async function POST(request) {
       { status: 400 },
     );
   }
+
+  // A family may only ask while the office has the class's term open. A term
+  // with no period set is closed. This gates the family's own ask only: the
+  // office still places students and approves requests at any time.
+  const win = await RegistrationWindow.findOne({ quarter: cls.quarter }).lean();
+  const refusal = registrationRefusal(cls.quarter, win);
+  if (refusal) return Response.json({ error: refusal }, { status: 403 });
 
   const already = await Enrollment.findOne({
     userId: user._id,

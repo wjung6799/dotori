@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/db';
 import Class from '@/lib/models/Class';
 import { defaultOnlineFeeCents } from '@/lib/pricing';
+import { cleanTimetableFields } from '@/lib/timetable';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -66,6 +67,12 @@ export async function PUT(request, { params }) {
     if (body?.manualEnrolled !== undefined) {
       update.manualEnrolled = body.manualEnrolled === null ? null : Math.max(0, Number(body.manualEnrolled) || 0);
     }
+    // Public timetable placement, the "New" pill (scheduleNew, a strict
+    // boolean) and the same-time order (scheduleOrder). Only the keys sent are
+    // touched, so the Hide/Show toggle ({ active }) leaves the placement as it was.
+    const timetable = cleanTimetableFields(body);
+    if (timetable.error) return Response.json({ error: timetable.error }, { status: 400 });
+    Object.assign(update, timetable.fields);
 
     await dbConnect();
     const cls = await Class.findByIdAndUpdate(id, update, { new: true });

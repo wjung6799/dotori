@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth-helpers';
-import { LITERACY_SLOTS } from '@/lib/literacySlots';
 import CatalogEditor from './CatalogEditor';
 
 export const dynamic = 'force-dynamic';
@@ -16,5 +15,5 @@ export default async function AdminClassesPage() {
   if (!user) redirect('/login?callbackUrl=/admin/classes');
   if (user.role !== 'admin') redirect('/dashboard');
 
-  return <CatalogEditor literacySlots={LITERACY_SLOTS} />;
+  return <CatalogEditor />;
 }

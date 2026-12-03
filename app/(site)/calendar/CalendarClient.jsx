@@ -25,10 +25,14 @@ const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 const dayLabels = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
+// Same twelve months, in the same quarter rows, as the printed calendar. The
+// printed calendar gives Summer no dates, so Summer gets month grids only: no
+// period card and no Important Dates column.
 const months = [
-  { y: 2026, m: 8 },
-  { y: 2026, m: 9 }, { y: 2026, m: 10 }, { y: 2026, m: 11 }, { y: 2027, m: 0 },
-  { y: 2027, m: 1 }, { y: 2027, m: 2 }, { y: 2027, m: 3 }, { y: 2027, m: 4 },
+  { y: 2026, m: 5 }, { y: 2026, m: 6 }, { y: 2026, m: 7 },
+  { y: 2026, m: 8 }, { y: 2026, m: 9 }, { y: 2026, m: 10 },
+  { y: 2026, m: 11 }, { y: 2027, m: 0 }, { y: 2027, m: 1 },
+  { y: 2027, m: 2 }, { y: 2027, m: 3 }, { y: 2027, m: 4 },
 ];
 
 const highlights = {
@@ -53,6 +57,7 @@ const highlights = {
 };
 
 const quarterColor = {
+  5: '#d9b44a', 6: '#d9b44a', 7: '#d9b44a',
   8: '#e8a87c', 9: '#e8a87c', 10: '#e8a87c',
   11: '#7ab3d4', 0: '#7ab3d4', 1: '#7ab3d4',
   2: '#7cbf8e', 3: '#7cbf8e', 4: '#7cbf8e',
@@ -131,12 +136,15 @@ export default function CalendarClient() {
           </div>
           <div style={{ background: '#7cbf8e22', borderLeft: '4px solid #7cbf8e', borderRadius: 8, padding: '0.8rem' }}>
             <div style={{ fontWeight: 700, color: '#6b5b47', marginBottom: '0.2rem' }}>Spring Quarter</div>
-            <div style={{ fontSize: '0.85rem', color: '#888' }}>Apr 5 – Jul 4, 2027</div>
+            <div style={{ fontSize: '0.85rem', color: '#888' }}>Apr 5 – Jun 20, 2027</div>
           </div>
         </div>
 
         {/* Color Legend */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem 1.8rem', marginBottom: '2rem' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}>
+            <span style={{ width: 16, height: 16, background: '#d9b44a', borderRadius: 4, display: 'inline-block', flexShrink: 0 }}></span> Summer Quarter
+          </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}>
             <span style={{ width: 16, height: 16, background: '#e8a87c', borderRadius: 4, display: 'inline-block', flexShrink: 0 }}></span> Fall Quarter
           </span>
@@ -180,7 +188,6 @@ export default function CalendarClient() {
             <div>
               <div style={{ color: '#1a6090', fontWeight: 700, marginBottom: '0.6rem', borderBottom: '2px solid #7ab3d4', paddingBottom: '0.3rem', fontSize: '0.95rem' }}>Winter Quarter</div>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '0.83rem', lineHeight: 2 }}>
-                <li><strong>Dec. 19–Jan. 3</strong> Winter Quarter Registration</li>
                 <li><strong>Dec. 21–Jan. 3</strong> Winter Break (No School)</li>
                 <li><strong>Jan. 4–Mar. 31</strong> Winter Quarter (12 weeks)</li>
                 <li><strong>Feb. 15–21</strong> Mid-Winter Break (No School)</li>
@@ -190,12 +197,12 @@ export default function CalendarClient() {
               <div style={{ color: '#1e7a40', fontWeight: 700, marginBottom: '0.6rem', borderBottom: '2px solid #7cbf8e', paddingBottom: '0.3rem', fontSize: '0.95rem' }}>Spring Quarter</div>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '0.83rem', lineHeight: 2 }}>
                 <li><strong>Mar. 22–Apr. 4</strong> Spring Quarter Registration</li>
-                <li><strong>Apr. 5–Jul. 4</strong> Spring Quarter (12 weeks)</li>
+                <li><strong>Apr. 5–Jun. 20</strong> Spring Quarter (10 weeks)</li>
                 <li><strong>Apr. 12–18</strong> Spring Break (No School)</li>
               </ul>
             </div>
           </div>
-          <p style={{ textAlign: 'right', color: '#aaa', fontSize: '0.75rem', margin: '1rem 0 0' }}>* Calendar is subject to change. &nbsp;Updated 09/2026</p>
+          <p style={{ textAlign: 'right', color: '#aaa', fontSize: '0.75rem', margin: '1rem 0 0' }}>* Calendar is subject to change. &nbsp;Updated 12/2026</p>
         </div>
       </div>
     </main>

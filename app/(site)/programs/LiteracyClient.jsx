@@ -110,18 +110,9 @@ const T = {
       after:
         ' of reading and writing. Placement is based on demonstrated literacy rather than grade, and each student is assigned to one of four levels: ',
       levels: 'Acorn · Sprout · Sapling · Oak',
-      after2: '. Students who are not yet reading independently build decoding skills in ',
-      phonics: 'K–1 Phonics',
-      after3: ' before moving into the leveled program.',
+      after2: '.',
     },
     cards: [
-      {
-        title: 'K–1 Phonics',
-        tag: 'On-Ramp',
-        body: 'Focused instruction in phonics and decoding that builds the foundation for independent reading. Students move into Core Literacy once they can read on their own.',
-        materials: 'Materials · Heggerty, UFLI, in-house',
-        footer: 'Pre-reading stage · 80 min / week',
-      },
       {
         title: 'Core Literacy',
         tag: 'Foundational Course',
@@ -135,6 +126,13 @@ const T = {
         body: 'Students read full books, building vocabulary in context alongside literary thinking and writing. Rotating roles build responsibility, leadership, and the ability to express ideas clearly.',
         materials: 'Materials · In-house Book Club curriculum',
         footer: 'Placed by reading level · 80 min / week',
+      },
+      {
+        title: 'Vocabulary Builders',
+        tag: 'Word Study',
+        body: 'Students learn new words in context and how words are built from prefixes, roots, and suffixes, so they can figure out unfamiliar words on their own. Lessons connect English word parts to Korean, turning both languages into tools for understanding.',
+        materials: 'Materials · Sadlier Vocabulary Workshop, Word Roots, in-house',
+        footer: 'Sprout & Sapling · 80 min / week',
       },
       {
         title: "Writer's Workshop",
@@ -193,7 +191,10 @@ const T = {
       { key: 'sapling', label: 'Sapling · Grades 4–5' },
       { key: 'oak', label: 'Oak · Grades 6–8' },
     ],
-    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    // The catalog grid shows Sat and Sun only when something is placed there.
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    scheduleEmpty: 'The schedule for this term is being finalized.',
+    newBadge: 'New',
     koreanClass: 'Korean Phonics (Hangeul) Lev.3',
     grades: { k1: 'K–1', g23: 'Gr. 2–3', g45: 'Gr. 4–5', g68: 'Gr. 6–8' },
     tutorNote: 'w/ Mrs. Jung',
@@ -211,18 +212,9 @@ const T = {
       after:
         '로 시작합니다. 반은 학년이 아니라 실제 읽기·쓰기 실력을 기준으로 정하며, 평가 결과에 따라 네 단계(',
       levels: 'Acorn · Sprout · Sapling · Oak',
-      after2: ') 중 한 곳에 배정됩니다. 아직 스스로 읽기 어려운 학생은 ',
-      phonics: 'K–1 Phonics',
-      after3: '에서 기초 해독(decoding) 능력을 다진 뒤 정규 과정으로 올라갑니다.',
+      after2: ') 중 한 곳에 배정됩니다.',
     },
     cards: [
-      {
-        title: 'K–1 Phonics',
-        tag: '준비 과정',
-        body: '파닉스와 디코딩을 집중적으로 지도해 스스로 읽을 수 있는 토대를 만듭니다. 혼자 읽기가 가능해지면 맞춤 문해력 수업으로 올라갑니다.',
-        materials: '교재 · Heggerty · UFLI · 자체 제작',
-        footer: '읽기 이전 단계 · 주 1회 80분',
-      },
       {
         title: '맞춤 문해력 수업',
         tag: '기본 과정',
@@ -236,6 +228,13 @@ const T = {
         body: '한 권의 책을 함께 읽으며 문맥 속 어휘, 문학적 사고, 글쓰기를 통합적으로 훈련합니다. 학생마다 역할을 맡아 책임감과 리더십을 기르고, 자기 생각을 조리 있게 표현하는 연습을 합니다.',
         materials: '교재 · 북클럽 전용 자체 제작',
         footer: '읽기 레벨별 편성 · 주 1회 80분',
+      },
+      {
+        title: 'Vocabulary Builders',
+        tag: '어휘 학습',
+        body: '문맥 속에서 새 단어를 익히고, 접두사·어근·접미사로 단어가 만들어지는 원리를 배워 낯선 단어도 스스로 뜻을 짐작할 수 있게 합니다. 영어의 단어 구성 요소를 한국어와 연결해, 두 언어 모두를 이해의 도구로 삼습니다.',
+        materials: '교재 · Sadlier Vocabulary Workshop · Word Roots · 자체 제작',
+        footer: 'Sprout · Sapling 레벨 · 주 1회 80분',
       },
       {
         title: '출판 워크샵',
@@ -294,7 +293,9 @@ const T = {
       { key: 'sapling', label: 'Sapling 묘목 · 4–5학년' },
       { key: 'oak', label: 'Oak 참나무 · 6–8학년' },
     ],
-    days: ['월', '화', '수', '목', '금', '토'],
+    days: ['월', '화', '수', '목', '금', '토', '일'],
+    scheduleEmpty: '이번 학기 시간표는 확정 중입니다.',
+    newBadge: '신규',
     koreanClass: 'Korean Phonics (한글) Lev.3',
     grades: { k1: 'K–1', g23: '2–3학년', g45: '4–5학년', g68: '6–8학년' },
     tutorNote: 'Mrs. Jung 담당',
@@ -309,6 +310,9 @@ const T = {
 // Weekly schedule data — the Fall Quarter 2026 sheet. Class names stay the same
 // in both languages except the Korean class (t.koreanClass), grade badges
 // (t.grades), and the tutor note (t.tutorNote). Index 0 = Monday.
+//
+// The built-in fallback: it shows until the office picks a term for the
+// timetable in the class catalog, after which CatalogWeek draws that term.
 //
 // `max` is the published class size, which is a promise the school makes rather
 // than a detail: "5 students max" is why a family picks a small school. It is
@@ -353,19 +357,105 @@ const WEEK = [
   ],
 ];
 
-export default function LiteracyClient() {
+// "New" beside a class's grade badge (catalog timetable only). The acorn
+// orange with the placement table's dark text on it. Inline and small, so it
+// sits in the title's line box; if it wraps, it costs one line, like any
+// wrapped title.
+const NEW_PILL = {
+  display: 'inline-block',
+  marginLeft: '0.3rem',
+  padding: '0 0.4rem',
+  borderRadius: 999,
+  background: '#E89B3C',
+  color: '#4a3c28',
+  fontSize: '0.64rem',
+  fontWeight: 700,
+  lineHeight: 1.5,
+  letterSpacing: '0.02em',
+  whiteSpace: 'nowrap',
+  verticalAlign: '0.08em',
+};
+
+// The term the office chose in the class catalog (lib/publicSchedule.js), laid
+// out with the built-in sheet's cells: same classes, same colours, but columns
+// and blocks come from the data. Seats arrive with the page, so nothing is
+// fetched here.
+function CatalogWeek({ days, t, lang }) {
+  if (!days.some((col) => col.length > 0)) {
+    return <p style={{ color: '#6b5b47', margin: 0 }}>{t.scheduleEmpty}</p>;
+  }
+  const ko = lang === 'ko';
+  return (
+    <div className="lit-week-wrap">
+      {/* The stylesheet's grid is the built-in sheet's six columns. Here the
+          data decides: Mon–Fri, plus Sat/Sun when something is placed there.
+          The minimum width scales with the count so each day keeps the width
+          it has on the sheet; on a phone the wrapper scrolls sideways as
+          before, and on a wide screen five columns simply fill the row. */}
+      <div
+        className="lit-week"
+        style={{ gridTemplateColumns: `repeat(${days.length}, 1fr)`, minWidth: Math.round((860 / 6) * days.length) }}
+      >
+        {t.days.slice(0, days.length).map((d, i) => (
+          <div className="lit-day-head" key={d} style={{ gridColumn: i + 1, gridRow: 1 }}>{d}</div>
+        ))}
+        {days.map((blocks, i) =>
+          blocks.map((b, j) => {
+            const note = ko ? b.noteKo : b.note;
+            const full = b.seats ? b.seats.enrolled >= b.seats.capacity : false;
+            return (
+              <div
+                className="lit-class"
+                key={`${i}-${b.id}`}
+                style={{ gridColumn: i + 1, gridRow: j + 2, borderLeftColor: LEVEL_COLORS[b.accent] || LEVEL_COLORS.neutral }}
+              >
+                <div className="lit-c-title">
+                  {ko ? b.titleKo : b.title}
+                  {b.gradeBand ? <span className="lit-c-grade"> {t.grades[b.gradeBand]}</span> : null}
+                  {b.isNew ? <span style={NEW_PILL}>{t.newBadge}</span> : null}
+                </div>
+                {note ? <div className="lit-c-note">{note}</div> : null}
+                {b.times.map((time, k) => (
+                  <div className="lit-c-time" key={k}>{time}</div>
+                ))}
+                {/* Group classes only: a 1:1 entry has no class size to promise. */}
+                {b.max ? <div className="lit-c-max">{t.maxStudents(b.max)}</div> : null}
+                {b.seats ? (
+                  <div className="lit-c-seats" style={full ? { color: '#a3261a' } : undefined}>
+                    {full ? t.seatsFull : t.seatsLeft(b.seats.capacity - b.seats.enrolled)}
+                  </div>
+                ) : null}
+              </div>
+            );
+          }),
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function LiteracyClient({ schedule }) {
   const [lang, setLang] = useState('en');
+  // A term chosen in the class catalog, or null for the built-in WEEK sheet
+  // (also when the prop is missing or the server fell back).
+  const catalog = schedule?.source === 'catalog' && Array.isArray(schedule.days) ? schedule : null;
+  const isCatalog = Boolean(catalog);
   // Live enrolled/capacity per schedule slot, from Class docs linked by
-  // scheduleKey (updates automatically as enrollments are added).
+  // scheduleKey (updates automatically as enrollments are added). Built-in
+  // sheet only; the catalog timetable carries its own counts.
   const [seats, setSeats] = useState({});
   const t = T[lang];
+  // The office's line under the timetable heading (catalog only). Korean falls
+  // back to the English; nothing shows when both are blank.
+  const scheduleNote = catalog ? (lang === 'ko' ? catalog.noteKo || catalog.note : catalog.note) || '' : '';
 
   useEffect(() => {
+    if (isCatalog) return;
     fetch('/api/classes/literacy-seats')
       .then((r) => r.json())
       .then((d) => setSeats(d.seats || {}))
       .catch(() => {});
-  }, []);
+  }, [isCatalog]);
 
   return (
     <>
@@ -449,8 +539,6 @@ export default function LiteracyClient() {
               {t.introParts.after}
               <strong>{t.introParts.levels}</strong>
               {t.introParts.after2}
-              <strong>{t.introParts.phonics}</strong>
-              {t.introParts.after3}
             </p>
           </div>
 
@@ -495,7 +583,13 @@ export default function LiteracyClient() {
           </div>
 
           {/* Weekly schedule */}
-          <h2 className="lit-section-title">{t.scheduleTitle}</h2>
+          <h2 className="lit-section-title">
+            {t.scheduleTitle}
+            {catalog ? <span style={{ color: '#a0906f' }}> · {catalog.termLabel}</span> : null}
+          </h2>
+          {scheduleNote ? (
+            <p style={{ color: '#7a6a55', fontSize: '0.95rem', margin: '-0.55rem 0 1rem' }}>{scheduleNote}</p>
+          ) : null}
           <div className="lit-legend">
             <strong>{t.legendTitle}</strong>
             {t.legend.map((l) => {
@@ -508,9 +602,13 @@ export default function LiteracyClient() {
               );
             })}
           </div>
+          {catalog ? (
+            <CatalogWeek days={catalog.days} t={t} lang={lang} />
+          ) : (
           <div className="lit-week-wrap">
             <div className="lit-week">
-              {t.days.map((d, i) => (
+              {/* t.days runs to Sunday for the catalog grid; this sheet is Mon–Sat. */}
+              {t.days.slice(0, WEEK.length).map((d, i) => (
                 <div className="lit-day-head" key={d} style={{ gridColumn: i + 1, gridRow: 1 }}>{d}</div>
               ))}
               {/* Blocks are placed on an explicit grid (column = day, row = slot)
@@ -558,6 +656,7 @@ export default function LiteracyClient() {
               )}
             </div>
           </div>
+          )}
         </div>
       </main>
     </>

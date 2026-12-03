@@ -24,6 +24,12 @@ const nextConfig = {
   // The app is JS with a partial TS layer (Payload). Don't fail the build on
   // type errors from the mixed codebase during this POC.
   typescript: { ignoreBuildErrors: true },
+  // The public reviews page was taken down. Old links and search results land
+  // on the home page instead of a 404. Not permanent, so browsers and search
+  // engines don't cache it if the page ever comes back.
+  async redirects() {
+    return [{ source: '/reviews', destination: '/', permanent: false }];
+  },
   async rewrites() {
     if (!API_BASE_URL) return [];
     // NOTE: /api/* is no longer rewritten here — it goes through the catch-all

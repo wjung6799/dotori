@@ -7,7 +7,8 @@ import Link from 'next/link';
 // So a family does not enrol here, it REQUESTS a seat. The request joins the
 // office's placement queue, and approving it is what creates the enrollment and
 // the invoice (emailed, and waiting under Billing). Nothing on this page charges
-// anyone.
+// anyone. A family can only ask while the office has the class's term open for
+// registration (set per term at /admin/classes); the server enforces that.
 // Private and semi-private lessons are a separate thing, bought as session
 // packages and booked at /dashboard/booking, so those cards only point there.
 
@@ -33,11 +34,40 @@ const quarterLabel = (q) => {
 // Profile names are saved untrimmed, while the server compares trimmed ones.
 const clean = (s) => String(s || '').trim();
 
+// Registration dates arrive as plain "YYYY-MM-DD" days at the school. Reading
+// them as UTC midnight and formatting in UTC keeps a family in another time
+// zone from seeing the day before. "December 7", with the year only when it
+// isn't this one.
+const dayLabel = (ymd) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+  if (!m) return '';
+  const y = Number(m[1]);
+  return new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[3]))).toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    ...(y === new Date().getFullYear() ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  });
+};
+
+// Calendar order for term slugs, so the registration note lists Winter before
+// Spring whatever order the catalog arrives in.
+const SEASONS = ['winter', 'spring', 'summer', 'fall'];
+const termOrder = (q) => {
+  const [season, year] = String(q || '').split('-');
+  const i = SEASONS.indexOf(season);
+  return (Number(year) || 9999) * 10 + (i === -1 ? 9 : i);
+};
+
 export default function ClassesPage() {
   const [classes, setClasses] = useState(null); // null = loading
   const [enrollments, setEnrollments] = useState([]);
   const [requests, setRequests] = useState([]);
   const [students, setStudents] = useState(null); // null = profile not loaded, so no requesting
+  // Registration period per term, keyed by term slug. A term missing here (or
+  // all of them, if the request failed) is treated as not open: the server
+  // refuses the request anyway, so the page should not offer it.
+  const [windows, setWindows] = useState({});
   const [error, setError] = useState('');
   const [msg, setMsg] = useState(null); // page-level result: { type, text }
 
@@ -64,21 +94,26 @@ export default function ClassesPage() {
     let cancelled = false;
     (async () => {
       try {
-        const [clsRes, enrRes, reqRes, profRes] = await Promise.all([
+        const [clsRes, enrRes, reqRes, profRes, regRes] = await Promise.all([
           fetch('/api/classes'),
           fetch('/api/family/enrollments'),
           fetch('/api/family/enrollment-requests'),
           fetch('/api/family/profile'),
+          // Only decides what the cards offer, so a failure here must not take
+          // the class list down with it.
+          fetch('/api/registration-windows').catch(() => null),
         ]);
         if (cancelled) return;
         const clsData = clsRes.ok ? await clsRes.json() : { classes: [] };
         const enrData = enrRes.ok ? await enrRes.json() : { enrollments: [] };
         const reqData = reqRes.ok ? await reqRes.json().catch(() => ({})) : {};
         const profData = profRes.ok ? await profRes.json().catch(() => null) : null;
+        const regData = regRes?.ok ? await regRes.json().catch(() => ({})) : {};
         if (cancelled) return;
         setClasses(clsData.classes || []);
         setEnrollments((enrData.enrollments || []).filter((e) => e.paymentStatus !== 'refunded'));
         setRequests(reqData.requests || []);
+        setWindows(regData.windows || {});
         if (profData?.user) {
           const names = (profData.user.students || []).map((s) => clean(s.name)).filter(Boolean);
           setStudents([...new Set(names)]);
@@ -132,6 +167,21 @@ export default function ClassesPage() {
   const other = (classes || []).filter((c) => !CATEGORY_ORDER.includes(c.category));
   if (other.length) groups.push({ key: 'other', label: 'Other classes', classes: other });
 
+  const regStateOf = (q) => windows[q]?.state || 'unset';
+
+  // One short line per term in the catalog: when registration closes if it is
+  // open, or, when none is open, when it opens. Private lessons are not
+  // requested here, so terms that only have those don't count.
+  const catalogTerms = [
+    ...new Set((classes || []).filter((c) => c.category !== '1on1').map((c) => c.quarter).filter(Boolean)),
+  ].sort((a, b) => termOrder(a) - termOrder(b));
+  const openTerms = catalogTerms.filter((q) => regStateOf(q) === 'open');
+  const regNotes = openTerms.length
+    ? openTerms.map((q) => `${quarterLabel(q)} registration is open through ${dayLabel(windows[q].closesOn)}.`)
+    : catalogTerms
+        .filter((q) => regStateOf(q) === 'upcoming')
+        .map((q) => `${quarterLabel(q)} registration opens on ${dayLabel(windows[q].opensOn)}.`);
+
   function openForm(classId, available) {
     setOpenId(classId);
     setFormStudent(available.length === 1 ? available[0] : '');
@@ -174,8 +224,9 @@ export default function ClassesPage() {
         // the catalog card that was just used.
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
-        // 409s (already in the class, already requested, full) come back as a
-        // plain sentence worth showing as is.
+        // 409s (already in the class, already requested, full) and the 403 for
+        // a term whose registration has closed come back as a plain sentence
+        // worth showing as is.
         setFormError(data.error || 'Could not send that request.');
       }
     } catch {
@@ -316,7 +367,8 @@ export default function ClassesPage() {
         </div>
 
         <p className="muted small" style={{ marginTop: 0 }}>
-          See a class that looks right for your child? Request a seat here. The school checks that
+          See a class that looks right for your child? Request a seat here.
+          {regNotes.length ? ` ${regNotes.join(' ')}` : null} The school checks that
           the level fits and confirms the seat; the invoice then arrives by email and in{' '}
           <Link href="/dashboard/billing">Billing</Link>. Not sure which level?{' '}
           <Link href="/contact">Contact the school</Link> and we&rsquo;ll help.
@@ -355,9 +407,21 @@ export default function ClassesPage() {
                   const blocked = takenFor(id);
                   const available = (students || []).filter((n) => !blocked.has(n));
                   const noStudents = students !== null && students.length === 0;
-                  // No button when the class is full, when the profile could not
-                  // be read, or when every student is already in or waiting.
-                  const canRequest = !isPrivate && !full && students !== null && (noStudents || available.length > 0);
+                  // Outside the term's registration period there is no button at
+                  // all, just when it opens or that it has closed. The server
+                  // refuses the request either way; this only saves a round trip.
+                  const reg = regStateOf(c.quarter);
+                  const regNote =
+                    reg === 'upcoming'
+                      ? `Registration opens ${dayLabel(windows[c.quarter].opensOn)}`
+                      : reg === 'closed'
+                        ? 'Registration closed'
+                        : 'Registration not open yet';
+                  // While it is open: no button when the class is full, when the
+                  // profile could not be read, or when every student is already
+                  // in or waiting.
+                  const canRequest =
+                    !isPrivate && reg === 'open' && !full && students !== null && (noStudents || available.length > 0);
                   const isOpen = openId === id;
                   return (
                     <div
@@ -410,6 +474,8 @@ export default function ClassesPage() {
                           <Link href="/dashboard/credits" className="small">
                             Booked with session credits →
                           </Link>
+                        ) : reg !== 'open' ? (
+                          <span className="muted small">{regNote}</span>
                         ) : canRequest && !isOpen ? (
                           <button
                             type="button"

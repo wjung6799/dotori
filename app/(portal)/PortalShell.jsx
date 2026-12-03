@@ -65,7 +65,6 @@ const ADMIN_NAV = [
       // countKey wires this row to a live number from /api/admin/enrollment-requests:
       // a queue nobody can see the depth of is a queue nobody clears.
       { href: '/admin/requests', label: 'Placement requests', icon: '📥', countKey: 'pending' },
-      { href: '/admin/reviews', label: 'Parent reviews', icon: '⭐', exact: true },
       { href: '/admin/surveys', label: 'Enrollment forms', icon: '📝', exact: true },
       { href: '/admin/waitlist', label: 'Waitlist', icon: '⏳', exact: true },
     ],

@@ -1,4 +1,5 @@
 import { getGlobal, getTeam } from '@/lib/cms';
+import PressFeature from '@/components/PressFeature';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,6 +101,7 @@ export default async function AboutPage() {
           >
             {founder.aboutNarrative}
           </p>
+          <PressFeature />
           <p style={{ color: '#555', fontSize: '1.05rem', textAlign: 'left' }}>
             {c.founderCtaBody}
           </p>
