@@ -9,7 +9,7 @@ const ANNOUNCEMENT_KEY = 'dotori-announce-winter-2027';
 // First day it no longer shows (YYYY-MM-DD, the visitor's own date). The quarter
 // has started by then, so the news is stale.
 const ANNOUNCEMENT_ENDS = '2027-01-04';
-const ANNOUNCEMENT_TITLE = 'Winter Quarter Registration Opens December 7!';
+const ANNOUNCEMENT_TITLE = 'Winter Quarter Registration Opens December 14!';
 const ANNOUNCEMENT_BODY = [
   'Our Winter Quarter begins Monday, January 4, 2027. This quarter brings new classes, new teachers, and more time slots across all levels.',
   'Spots are limited and classes fill quickly, so be sure to register early!',
