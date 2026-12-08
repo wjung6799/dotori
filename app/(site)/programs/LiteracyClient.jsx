@@ -191,6 +191,11 @@ const T = {
     // The catalog grid shows Sat and Sun only when something is placed there.
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     scheduleEmpty: 'The schedule for this term is being finalized.',
+    // The card shown while the office has the timetable hidden.
+    soonTag: 'Coming soon',
+    soonTitle: (term) => (term ? `The ${term} schedule is on its way` : 'The new schedule is on its way'),
+    soonBody: "We're putting the finishing touches on this term's class times. Please check back soon, or reach out with any questions.",
+    soonCta: 'Contact us',
     newBadge: 'New',
     koreanClass: 'Korean Phonics (Hangeul) Lev.3',
     grades: { k1: 'K–1', g23: 'Gr. 2–3', g45: 'Gr. 4–5', g68: 'Gr. 6–8' },
@@ -287,6 +292,10 @@ const T = {
     ],
     days: ['월', '화', '수', '목', '금', '토', '일'],
     scheduleEmpty: '이번 학기 시간표는 확정 중입니다.',
+    soonTag: '곧 공개됩니다',
+    soonTitle: (term) => (term ? `${term} 시간표를 준비하고 있어요` : '새 학기 시간표를 준비하고 있어요'),
+    soonBody: '이번 학기 수업 시간을 마무리하는 중입니다. 곧 이곳에 올려드릴게요. 궁금한 점은 언제든 문의해 주세요.',
+    soonCta: '문의하기',
     newBadge: '신규',
     koreanClass: 'Korean Phonics (한글) Lev.3',
     grades: { k1: 'K–1', g23: '2–3학년', g45: '4–5학년', g68: '6–8학년' },
@@ -429,12 +438,75 @@ function CatalogWeek({ days, dayIndexes, t, lang }) {
   );
 }
 
+// Faint stand-in blocks for the "Coming soon" card's backdrop: Mon–Fri, four
+// a day in the level colours, so it reads as "a timetable goes here" without
+// saying anything about real times. Every day has the same count because the
+// blocks stretch to fill the card's height.
+const SOON_GHOST = [
+  ['acorn', 'sapling', 'oak', 'neutral'],
+  ['sprout', 'sapling', 'acorn', 'oak'],
+  ['korean', 'sprout', 'sapling', 'neutral'],
+  ['sprout', 'oak', 'acorn', 'sapling'],
+  ['acorn', 'oak', 'sprout', 'workshop'],
+];
+
+// Shown in place of the timetable while the office has it hidden (the
+// "Hide the timetable" switch in the class catalog). The four level icons grow
+// from acorn to oak across the top.
+function ComingSoon({ t, term }) {
+  const grow = ['acorn', 'sprout', 'sapling', 'oak'];
+  return (
+    <div className="lit-soon">
+      <div className="lit-soon-ghost" aria-hidden="true">
+        {SOON_GHOST.map((col, i) => (
+          <div className="lit-soon-col" key={i}>
+            <div className="lit-soon-head" />
+            {col.map((lv, j) => (
+              <div className="lit-soon-block" key={j} style={{ borderLeftColor: LEVEL_COLORS[lv] }}>
+                <span />
+                <span />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="lit-soon-card">
+        <div className="lit-soon-icons" aria-hidden="true">
+          {grow.map((k, i) => {
+            const Icon = LEVEL_ICONS[k];
+            return (
+              <Fragment key={k}>
+                {i > 0 ? <span className="lit-soon-dots">···</span> : null}
+                <span className="lit-soon-icon" style={{ animationDelay: `${i * 0.18}s` }}>
+                  <Icon size={40} />
+                </span>
+              </Fragment>
+            );
+          })}
+        </div>
+        <div className="lit-soon-tag">{t.soonTag}</div>
+        <h3>{t.soonTitle(term)}</h3>
+        <p>{t.soonBody}</p>
+        <Link
+          href="/contact"
+          className="btn btn-secondary"
+          style={{ display: 'inline-block', flex: 'none', padding: '0.65rem 1.6rem', marginTop: '1.2rem' }}
+        >
+          {t.soonCta}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function LiteracyClient({ schedule }) {
   const [lang, setLang] = useState('en');
   // A term chosen in the class catalog, or null for the built-in WEEK sheet
   // (also when the prop is missing or the server fell back).
   const catalog = schedule?.source === 'catalog' && Array.isArray(schedule.days) ? schedule : null;
   const isCatalog = Boolean(catalog);
+  // The office hid the timetable for now: a "Coming soon" card instead.
+  const soon = schedule?.source === 'hidden' ? schedule : null;
   // Live enrolled/capacity per schedule slot, from Class docs linked by
   // scheduleKey (updates automatically as enrollments are added). Built-in
   // sheet only; the catalog timetable carries its own counts.
@@ -445,12 +517,12 @@ export default function LiteracyClient({ schedule }) {
   const scheduleNote = catalog ? (lang === 'ko' ? catalog.noteKo || catalog.note : catalog.note) || '' : '';
 
   useEffect(() => {
-    if (isCatalog) return;
+    if (isCatalog || soon) return;
     fetch('/api/classes/literacy-seats')
       .then((r) => r.json())
       .then((d) => setSeats(d.seats || {}))
       .catch(() => {});
-  }, [isCatalog]);
+  }, [isCatalog, soon]);
 
   return (
     <>
@@ -514,6 +586,52 @@ export default function LiteracyClient({ schedule }) {
     .lit-class .lit-c-time { color: #6b5b47; font-size: 0.78rem; margin-top: 0.2rem; }
     .lit-class .lit-c-max { color: #a0906f; font-size: 0.72rem; margin-top: 0.25rem; }
     .lit-class .lit-c-seats { color: #1e7a40; font-size: 0.74rem; font-weight: 700; margin-top: 0.25rem; }
+
+    /* "Coming soon": a faint timetable behind a centred card. Both sit in the
+       same grid cell, so the box is as tall as whichever is taller. */
+    .lit-soon { display: grid; margin-bottom: 1rem; border-radius: 18px; overflow: hidden; }
+    .lit-soon > * { grid-area: 1 / 1; }
+    .lit-soon-ghost {
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; padding: 0.25rem;
+        opacity: 0.45; filter: blur(1.5px); pointer-events: none;
+        -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.35) 0%, #000 75%);
+        mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.35) 0%, #000 75%);
+    }
+    .lit-soon-col { display: flex; flex-direction: column; gap: 0.5rem; }
+    .lit-soon-head { height: 34px; background: #5d4a35; border-radius: 10px 10px 0 0; }
+    .lit-soon-block {
+        flex: 1 1 0; min-height: 44px;
+        background: #fff; border-left: 4px solid #cfc6b8; border-radius: 8px; padding: 0.7rem 0.65rem;
+        display: flex; flex-direction: column; gap: 0.45rem; box-shadow: 0 3px 10px rgba(139,115,85,0.07);
+    }
+    .lit-soon-block span { display: block; height: 8px; border-radius: 4px; background: #efe7dd; }
+    .lit-soon-block span:first-child { width: 80%; background: #e2d6c5; }
+    .lit-soon-block span:last-child { width: 50%; }
+    .lit-soon-card {
+        align-self: center; justify-self: center; position: relative;
+        width: calc(100% - 2rem); max-width: 540px; margin: 2.5rem 1rem;
+        background: rgba(255,251,245,0.97); border: 1px solid #eadfce; border-radius: 20px;
+        box-shadow: 0 20px 44px rgba(139,115,85,0.18);
+        padding: 2.1rem 2rem 2rem; text-align: center;
+    }
+    .lit-soon-icons { display: flex; align-items: flex-end; justify-content: center; gap: 0.35rem; margin-bottom: 1.1rem; }
+    .lit-soon-icon { display: inline-flex; }
+    .lit-soon-dots { color: #cdbfa9; font-weight: 700; letter-spacing: 0.08em; padding-bottom: 0.7rem; }
+    .lit-soon-tag {
+        display: inline-block; background: #f3e7d3; color: #9a6b2f; border-radius: 999px;
+        padding: 0.3rem 0.85rem; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .lit-soon-card h3 { color: #3a322a; font-size: 1.45rem; margin: 0.8rem 0 0.5rem; }
+    .lit-soon-card p { color: #6b5b47; font-size: 0.98rem; line-height: 1.65; margin: 0 auto; max-width: 430px; }
+    @media (prefers-reduced-motion: no-preference) {
+        .lit-soon-icon { animation: litSoonGrow 3.2s ease-in-out infinite; }
+    }
+    @keyframes litSoonGrow { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
+    @media (max-width: 600px) {
+        .lit-soon-card { padding: 1.6rem 1.25rem 1.5rem; margin: 1.5rem 0.75rem; width: calc(100% - 1.5rem); }
+        .lit-soon-card h3 { font-size: 1.2rem; }
+        .lit-soon-icons svg { width: 30px; height: 30px; }
+    }
 `,
         }}
       />
@@ -594,6 +712,10 @@ export default function LiteracyClient({ schedule }) {
             {t.scheduleTitle}
             {catalog ? <span style={{ color: '#a0906f' }}> · {catalog.termLabel}</span> : null}
           </h2>
+          {soon ? (
+            <ComingSoon t={t} term={soon.termLabel} />
+          ) : (
+          <>
           {scheduleNote ? (
             <p style={{ color: '#7a6a55', fontSize: '0.95rem', margin: '-0.55rem 0 1rem' }}>{scheduleNote}</p>
           ) : null}
@@ -663,6 +785,8 @@ export default function LiteracyClient({ schedule }) {
               )}
             </div>
           </div>
+          )}
+          </>
           )}
         </div>
       </main>

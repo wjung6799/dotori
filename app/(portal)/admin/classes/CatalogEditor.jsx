@@ -126,6 +126,18 @@ const BLANK = {
   scheduleOrder: '',
 };
 
+// GET/PUT /api/admin/public-schedule's snapshot as the Public timetable card
+// keeps it.
+function pubFrom(data) {
+  return {
+    quarter: data.quarter ?? null,
+    terms: data.terms || [],
+    note: data.note || '',
+    noteKo: data.noteKo || '',
+    hidden: data.hidden === true,
+  };
+}
+
 export default function CatalogEditor() {
   const [classes, setClasses] = useState(null); // null = loading
   const [filter, setFilter] = useState('all');
@@ -194,7 +206,7 @@ export default function CatalogEditor() {
       const res = await fetch('/api/admin/public-schedule');
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setPub({ quarter: data.quarter ?? null, terms: data.terms || [], note: data.note || '', noteKo: data.noteKo || '' });
+      setPub(pubFrom(data));
     } catch {
       setPub(false);
     }
@@ -483,8 +495,9 @@ export default function CatalogEditor() {
   const classesText = (n) => `${n} class${n === 1 ? '' : 'es'}`;
 
   // The sentence under the control: what visitors see now, or will see once
-  // the pick is saved.
-  const pubOutcome = (() => {
+  // the pick is saved. While the timetable is hidden it describes what comes
+  // back when it is shown again.
+  const pubOutcomeText = (() => {
     if (!pub) return '';
     if (!pubChoice) {
       return pubChanged
@@ -498,6 +511,7 @@ export default function CatalogEditor() {
     }
     return `Visitors ${pubChanged ? 'will see' : 'see'} the ${classesText(n)} placed for ${term}.`;
   })();
+  const pubOutcome = pub && pub.hidden && pubOutcomeText ? `Once the timetable is shown again: ${pubOutcomeText}` : pubOutcomeText;
 
   async function savePub(e) {
     e.preventDefault();
@@ -528,7 +542,7 @@ export default function CatalogEditor() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not save the timetable setting.');
-      setPub({ quarter: data.quarter ?? null, terms: data.terms || [], note: data.note || '', noteKo: data.noteKo || '' });
+      setPub(pubFrom(data));
       setPubDraft(null);
       setNoteDraft(null);
       const noteText = data.note || data.noteKo ? 'The line under the timetable heading is saved.' : 'The line under the timetable heading is cleared.';
@@ -537,6 +551,39 @@ export default function CatalogEditor() {
         text: !pubChanged
           ? noteText
           : `${q ? `The Programs page now shows the ${term} timetable.` : 'The Programs page shows the built-in Fall 2026 sheet again.'}${noteChanged ? ` ${noteText}` : ''}`,
+      });
+    } catch (err) {
+      setMsg({ type: 'err', text: err.message });
+    } finally {
+      setPubBusy(false);
+    }
+  }
+
+  // Hide or show the whole timetable. Separate from Save: it flips the live
+  // page on its own, so it asks first and goes straight through.
+  async function toggleHidden() {
+    if (pubBusy || !pub) return;
+    const hide = !pub.hidden;
+    const question = hide
+      ? 'Hide the timetable on the public Programs page? Visitors will see a “Coming soon” card in its place from their next page load. Nothing in the catalog changes.'
+      : 'Show the timetable on the public Programs page again? Visitors will see it from their next page load.';
+    if (!window.confirm(question)) return;
+    setPubBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch('/api/admin/public-schedule', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hidden: hide }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not save the timetable setting.');
+      setPub(pubFrom(data));
+      setMsg({
+        type: 'ok',
+        text: hide
+          ? 'The timetable is hidden. The Programs page shows “Coming soon” in its place.'
+          : 'The timetable is showing on the Programs page again.',
       });
     } catch (err) {
       setMsg({ type: 'err', text: err.message });
@@ -1078,6 +1125,35 @@ export default function CatalogEditor() {
           <p className="muted small mb0">Could not load the timetable setting. Refresh the page to try again.</p>
         ) : (
           <>
+            <div
+              className="row"
+              style={{
+                alignItems: 'center',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                marginBottom: '0.9rem',
+                padding: '0.6rem 0.8rem',
+                borderRadius: 10,
+                background: pub.hidden ? '#fdf3e4' : '#f3f7ef',
+              }}
+            >
+              <span className="small" style={{ flex: '1 1 240px' }}>
+                {pub.hidden ? (
+                  <>
+                    <strong>Hidden for now.</strong> Visitors see a “Coming soon” card where the
+                    timetable goes. The settings below still apply once it is shown again.
+                  </>
+                ) : (
+                  <>
+                    <strong>Showing.</strong> Hide it to put a “Coming soon” card in its place
+                    while the times are being finalized.
+                  </>
+                )}
+              </span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={toggleHidden} disabled={pubBusy}>
+                {pub.hidden ? 'Show the timetable' : 'Hide the timetable'}
+              </button>
+            </div>
             <form className="row" onSubmit={savePub}>
               <label
                 className="small muted"
