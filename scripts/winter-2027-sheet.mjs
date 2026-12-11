@@ -33,7 +33,8 @@
 // 3): that class is renamed in place rather than replaced, so its id survives.
 // DROPPED lists first-sheet classes with no row any more; they are set
 // active:false. A class with a student or a waiting request is never moved to
-// another time or dropped: the run stops before writing anything.
+// another time, turned into another program or dropped: the run stops before
+// writing anything.
 import { registerHooks } from 'node:module';
 import mongoose from 'mongoose';
 import Class from '../lib/models/Class.js';
@@ -41,6 +42,7 @@ import Enrollment from '../lib/models/Enrollment.js';
 import EnrollmentRequest from '../lib/models/EnrollmentRequest.js';
 import RegistrationWindow from '../lib/models/RegistrationWindow.js';
 import SiteSetting from '../lib/models/SiteSetting.js';
+import { programOfClass } from '../lib/feedbackClassify.js';
 import { DAY_SHORT, cleanTimetableFields, clockLabel, timeRange } from '../lib/timetable.js';
 
 function fail(message, code = 1) {
@@ -125,7 +127,7 @@ const MATH = { price: 895, materialsFee: 0 };
 // titles blank (they fall back to the English) except the Korean class. Math
 // Essentials has no grade badge, since no badge says Gr. 3–5; its note does.
 const SHEET = [
-  { name: 'Core Literacy (Acorn) - Mon',          category: 'reading', day: 'mon', start: '16:30', end: '17:50', level: 'acorn',   gradeBand: 'k1',  capacity: 4, ...CORE,       title: 'Core Literacy (Acorn)' },
+  { name: 'Book Club A (Acorn) - Mon',            category: 'reading', day: 'mon', start: '16:30', end: '17:50', level: 'acorn',   gradeBand: 'k1',  capacity: 4, ...BOOK_CLUB,  title: 'Book Club A (Acorn)', was: 'Core Literacy (Acorn) - Mon' },
   { name: 'Book Club A (Sapling) - Mon',          category: 'reading', day: 'mon', start: '16:30', end: '17:50', level: 'sapling', gradeBand: 'g45', capacity: 5, ...BOOK_CLUB,  title: 'Book Club A (Sapling)', isNew: true, was: 'Book Club (Sapling) - Mon 4:30' },
   { name: 'Book Club B (Sapling) - Mon',          category: 'reading', day: 'mon', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...BOOK_CLUB,  title: 'Book Club B (Sapling)', was: 'Book Club (Sapling) - Mon 6:00' },
   { name: 'Core Literacy (Sprout) - Tue',         category: 'reading', day: 'tue', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...CORE,       title: 'Core Literacy (Sprout)' },
@@ -144,7 +146,7 @@ const SHEET = [
   { name: 'Vocabulary (Sapling) - Wed',           category: 'reading', day: 'wed', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...VOCABULARY, title: 'Vocabulary (Sapling)', isNew: true, was: 'Vocabulary (Sapling) - Thu' },
   { name: 'Book Club B (Sprout) - Thu',           category: 'reading', day: 'thu', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...BOOK_CLUB,  title: 'Book Club B (Sprout)', was: 'Book Club (Sprout) - Thu 4:30' },
   { name: 'Core Literacy (Oak) - Thu',            category: 'reading', day: 'thu', start: '18:00', end: '19:20', level: 'oak',     gradeBand: 'g68', capacity: 5, ...CORE,       title: 'Core Literacy (Oak)' },
-  { name: 'Book Club (Acorn) - Fri',              category: 'reading', day: 'fri', start: '16:30', end: '17:50', level: 'acorn',   gradeBand: 'k1',  capacity: 4, ...BOOK_CLUB,  title: 'Book Club (Acorn)' },
+  { name: 'Book Club B (Acorn) - Fri',            category: 'reading', day: 'fri', start: '16:30', end: '17:50', level: 'acorn',   gradeBand: 'k1',  capacity: 4, ...BOOK_CLUB,  title: 'Book Club B (Acorn)', was: 'Book Club (Acorn) - Fri' },
   { name: 'Book Club (Oak) - Fri',                category: 'reading', day: 'fri', start: '18:00', end: '19:20', level: 'oak',     gradeBand: 'g68', capacity: 5, ...BOOK_CLUB,  title: 'Book Club (Oak)' },
 ];
 
@@ -288,10 +290,12 @@ try {
   const storedFor = (w) => (byName.get(w.name) || (w.was && byName.get(w.was)) || [])[0] || null;
   const dropped = existing.filter((c) => DROPPED.includes(c.name) && c.active !== false);
 
-  // Moving or dropping a class someone already holds or has asked for is the
-  // office's call to make with the family, never this script's.
+  // Moving, changing or dropping a class someone already holds or has asked for
+  // is the office's call to make with the family, never this script's.
   const moving = WANT.map((w) => [storedFor(w), w]).filter(
-    ([cls, w]) => cls && !same(current(cls, 'scheduleSlots'), w.fields.scheduleSlots),
+    ([cls, w]) =>
+      cls &&
+      (!same(current(cls, 'scheduleSlots'), w.fields.scheduleSlots) || programOfClass(cls.name) !== programOfClass(w.name)),
   );
   const held = [];
   for (const cls of [...moving.map(([c]) => c), ...dropped]) {
@@ -300,7 +304,7 @@ try {
     if (seats || asks) held.push(`${cls.name}: ${seats} enrolled, ${asks} waiting`);
   }
   if (held.length) {
-    throw new Error(`These classes would change time or close but have students. Nothing was written.\n    ${held.join('\n    ')}`);
+    throw new Error(`These classes would change time or program, or close, but have students. Nothing was written.\n    ${held.join('\n    ')}`);
   }
 
   log('Classes');
