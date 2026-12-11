@@ -10,12 +10,13 @@ import { sendEnrollmentRequestAlert } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 
-// A family asking for a group-class seat. It joins the same queue instructors
-// propose into, because the office still decides the level: approval is what
-// creates the Enrollment and its Invoice. Nothing here charges anyone.
+// A family asking for a seat in a class, group or private. It joins the same
+// queue instructors propose into, because the office still decides the level:
+// approval is what creates the Enrollment and its Invoice. Nothing here charges
+// anyone.
 //
-// Private and semi-private lessons are a different operation (session packs
-// the family buys and books itself), so they are refused here.
+// Sessions paid with credits are a different operation (packs the family buys
+// and books itself at /dashboard/booking) and never come through here.
 
 // More than this many open asks from one family is someone clicking through the
 // catalog, not a real placement question.
@@ -96,16 +97,6 @@ export async function POST(request) {
 
   const cls = await Class.findById(classId);
   if (!cls || !cls.active) return Response.json({ error: 'Class not found.' }, { status: 404 });
-
-  if (cls.category === '1on1') {
-    return Response.json(
-      {
-        error:
-          'Private and semi-private lessons are booked with a session package, not requested here. You can buy one under Session credits.',
-      },
-      { status: 400 },
-    );
-  }
 
   // A family may only ask while the office has the class's term open. A term
   // with no period set is closed. This gates the family's own ask only: the

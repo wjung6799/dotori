@@ -9,8 +9,9 @@ import Link from 'next/link';
 // the invoice (emailed, and waiting under Billing). Nothing on this page charges
 // anyone. A family can only ask while the office has the class's term open for
 // registration (set per term at /admin/classes); the server enforces that.
-// Private and semi-private lessons are a separate thing, bought as session
-// packages and booked at /dashboard/booking, so those cards only point there.
+// The private and semi-private classes listed here are quarter-long classes the
+// school assigns, requested like any other. Sessions bought with credits are a
+// separate thing, booked at /dashboard/booking.
 
 
 const CATEGORY_ORDER = ['reading', 'writing', 'math', 'korean', 'summer', '1on1'];
@@ -168,22 +169,28 @@ export default function ClassesPage() {
     if (r.status === 'pending' || r.status === 'declined') openRequests.push(r);
   }
 
+  const regStateOf = (q) => windows[q]?.state || 'unset';
+
+  // Classes whose term is closed for registration (or has no period set) are
+  // left out. If no periods loaded at all, hide nothing: the cards then say so.
+  const regKnown = Object.keys(windows).length > 0;
+  const catalog = (classes || []).filter(
+    (c) => !regKnown || ['open', 'upcoming'].includes(regStateOf(c.quarter)),
+  );
+
   // Group the catalog by category.
   const groups = [];
   for (const key of CATEGORY_ORDER) {
-    const inGroup = (classes || []).filter((c) => c.category === key).sort(byTermLevelName);
+    const inGroup = catalog.filter((c) => c.category === key).sort(byTermLevelName);
     if (inGroup.length) groups.push({ key, label: CATEGORY_LABEL[key], classes: inGroup });
   }
-  const other = (classes || []).filter((c) => !CATEGORY_ORDER.includes(c.category));
+  const other = catalog.filter((c) => !CATEGORY_ORDER.includes(c.category));
   if (other.length) groups.push({ key: 'other', label: 'Other classes', classes: other });
 
-  const regStateOf = (q) => windows[q]?.state || 'unset';
-
   // One short line per term in the catalog: when registration closes if it is
-  // open, or, when none is open, when it opens. Private lessons are not
-  // requested here, so terms that only have those don't count.
+  // open, or, when none is open, when it opens.
   const catalogTerms = [
-    ...new Set((classes || []).filter((c) => c.category !== '1on1').map((c) => c.quarter).filter(Boolean)),
+    ...new Set((classes || []).map((c) => c.quarter).filter(Boolean)),
   ].sort((a, b) => termOrder(a) - termOrder(b));
   const openTerms = catalogTerms.filter((q) => regStateOf(q) === 'open');
   const regNotes = openTerms.length
@@ -431,7 +438,7 @@ export default function ClassesPage() {
                   // profile could not be read, or when every student is already
                   // in or waiting.
                   const canRequest =
-                    !isPrivate && reg === 'open' && !full && students !== null && (noStudents || available.length > 0);
+                    reg === 'open' && !full && students !== null && (noStudents || available.length > 0);
                   const isOpen = openId === id;
                   return (
                     <div
@@ -477,14 +484,14 @@ export default function ClassesPage() {
                           flexWrap: 'wrap',
                         }}
                       >
-                        <span className={`pill ${full ? 'err' : 'ok'}`}>
-                          {full ? 'Full' : `${Math.max(0, (c.capacity ?? 0) - taken)} of ${c.capacity} seats open`}
-                        </span>
-                        {isPrivate ? (
-                          <Link href="/dashboard/credits" className="small">
-                            Booked with session credits →
-                          </Link>
-                        ) : reg !== 'open' ? (
+                        {/* The school assigns private slots, so no seat count there,
+                            only "Full", which is why there is no button. */}
+                        {isPrivate && !full ? <span /> : (
+                          <span className={`pill ${full ? 'err' : 'ok'}`}>
+                            {full ? 'Full' : `${Math.max(0, (c.capacity ?? 0) - taken)} of ${c.capacity} seats open`}
+                          </span>
+                        )}
+                        {reg !== 'open' ? (
                           <span className="muted small">{regNote}</span>
                         ) : canRequest && !isOpen ? (
                           <button
