@@ -188,6 +188,7 @@ export default function CalendarClient() {
             <div>
               <div style={{ color: '#1a6090', fontWeight: 700, marginBottom: '0.6rem', borderBottom: '2px solid #7ab3d4', paddingBottom: '0.3rem', fontSize: '0.95rem' }}>Winter Quarter</div>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '0.83rem', lineHeight: 2 }}>
+                <li><strong>Dec. 11–Jan. 3</strong> Winter Quarter Registration</li>
                 <li><strong>Dec. 21–Jan. 3</strong> Winter Break (No School)</li>
                 <li><strong>Jan. 4–Mar. 31</strong> Winter Quarter (12 weeks)</li>
                 <li><strong>Feb. 15–21</strong> Mid-Winter Break (No School)</li>
