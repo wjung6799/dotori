@@ -48,7 +48,8 @@ export async function POST(request, { params }) {
   await dbConnect();
   // Scope by userId as well as id: an invoice id must never be payable, or even
   // readable, by another family.
-  const invoice = await Invoice.findOne({ _id: id, userId: user._id });
+  // A draft has not been billed yet, so to the family it does not exist.
+  const invoice = await Invoice.findOne({ _id: id, userId: user._id, status: { $ne: 'draft' } });
   if (!invoice) return Response.json({ error: 'Invoice not found.' }, { status: 404 });
 
   if (invoice.status === 'paid') {

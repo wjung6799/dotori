@@ -3,7 +3,8 @@ import dbConnect from '@/lib/db';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class';
 import User from '@/lib/models/User';
-import { createInvoice, quarterlyDiscountLines } from '@/lib/invoicing';
+import Invoice from '@/lib/models/Invoice';
+import { billSeat, removeSeatFromInvoice } from '@/lib/invoicing';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -13,10 +14,22 @@ export const dynamic = 'force-dynamic';
 //
 // One family, several seats, ONE invoice. Each item becomes its own enrollment
 // (so seat counts, drops and reports stay per-student), but they are billed on
-// a single invoice with a tuition line each and the quarterly discounts —
-// sibling / multi-class — applied ONCE across the whole bundle. Settling that
-// invoice settles every enrollment on it. For a single seat, use the plain
-// POST /api/admin/enrollments; this route is the sibling case.
+// the family's single draft for the quarter, with a tuition line each and the
+// quarterly discounts — sibling / multi-class — applied ONCE across all of it.
+// Settling that invoice settles every enrollment on it. For a single seat, use
+// the plain POST /api/admin/enrollments; this route is the sibling case.
+
+// Take back everything a failed bundle made: the seats, then their lines on the
+// draft (which may hold other seats that must stay).
+async function undo(created) {
+  const ids = created.map(({ enr }) => enr._id);
+  await Enrollment.deleteMany({ _id: { $in: ids } });
+  for (const id of ids) {
+    const invoice = await Invoice.findOne({ status: 'draft', $or: [{ enrollmentId: id }, { enrollmentIds: id }] });
+    if (invoice) await removeSeatFromInvoice({ invoice, enrollmentId: id });
+  }
+}
+
 export async function POST(request) {
   if (!(await getAdminUser())) return forbidden();
 
@@ -98,9 +111,6 @@ export async function POST(request) {
   if (quarters.size > 1) {
     return Response.json({ error: 'Bundle everything in one quarter at a time.' }, { status: 400 });
   }
-  const quarter = [...quarters][0] || '';
-
-  const baseCents = resolved.reduce((sum, r) => sum + r.tuitionCents, 0);
   const created = [];
   try {
     for (const r of resolved) {
@@ -116,31 +126,22 @@ export async function POST(request) {
       created.push({ enr, r });
     }
 
-    // Discounts across everything the family now holds this quarter (the seats
-    // just created included), decided once for the whole bundle.
-    const discounts = await quarterlyDiscountLines({ userId: family._id, quarter, baseCents });
-
-    const invoice = await createInvoice({
-      userId: family._id,
-      studentName: resolved.map((r) => r.studentName).filter((v, i, a) => a.indexOf(v) === i).join(', '),
-      items: [
-        ...created.map(({ r }) => ({
-          description: `${r.cls.name} — tuition · ${r.studentName}`,
-          detail: [r.cls.schedule, r.priceOption ? r.priceOption.label : ''].filter(Boolean).join(' · '),
-          amountCents: r.tuitionCents,
-          kind: 'tuition',
-        })),
-        ...discounts,
-      ],
-      quarter,
-      enrollmentId: created[0].enr._id,
-      enrollmentIds: created.map(({ enr }) => enr._id),
-      issuedBy: 'admin',
-      notes,
-      summary: `${created.length} seats for the family`,
-    });
+    // Everything lands on the family's one draft for the quarter, where the
+    // standing discounts are decided across all of it.
+    let invoice = null;
+    for (const { enr, r } of created) {
+      ({ invoice } = await billSeat({
+        userId: family._id,
+        enrollment: enr,
+        cls: r.cls,
+        priceOption: r.priceOption,
+        issuedBy: 'admin',
+        notes,
+      }));
+      if (!invoice) break;
+    }
     if (!invoice) {
-      await Enrollment.deleteMany({ _id: { $in: created.map((c) => c.enr._id) } });
+      await undo(created);
       return Response.json({ error: 'The bundle total came out at zero — check the prices.' }, { status: 400 });
     }
 
@@ -149,14 +150,14 @@ export async function POST(request) {
         ok: true,
         invoice: { id: String(invoice._id), number: invoice.number, subtotalCents: invoice.subtotalCents },
         seats: created.length,
-        discountsApplied: discounts.map((d) => d.description),
+        discountsApplied: invoice.items.filter((it) => it.kind === 'discount').map((it) => it.description),
       },
       { status: 201 },
     );
   } catch (err) {
     // A failure after some enrollments exist must not leave a partial bundle.
     if (created.length) {
-      await Enrollment.deleteMany({ _id: { $in: created.map((c) => c.enr._id) } }).catch(() => {});
+      await undo(created).catch((e) => console.error('Bundle rollback failed:', e));
     }
     console.error('Bundle enrollment error:', err);
     return Response.json({ error: 'Failed to create the bundle.' }, { status: 500 });

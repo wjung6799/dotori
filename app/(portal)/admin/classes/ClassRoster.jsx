@@ -9,9 +9,9 @@ import { useCallback, useEffect, useState } from 'react';
 // buried inside an Enrollments tab, which nobody thinks to open while looking
 // at a class.
 //
-// Adding an unpaid seat is what raises the invoice — the POST route creates it
-// and emails the family — so the wording here has to make the billing
-// consequence obvious before the button is pressed.
+// Adding an unpaid seat puts its tuition on the family's draft invoice, which
+// waits under Invoices until the office sends it. The wording here says so
+// before the button is pressed.
 
 const money = (n) =>
   '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -80,7 +80,7 @@ export default function ClassRoster({ cls, onChanged }) {
         text: data.invoice
           ? `${studentName} is enrolled. Invoice ${data.invoice.number} for ${money(
               data.invoice.subtotalCents / 100,
-            )} has been emailed to the family.`
+            )} is waiting under Invoices, not sent yet.`
           : `${studentName} is enrolled. ${data.invoiceNote || ''}`.trim(),
       });
       setStudentName('');
@@ -222,8 +222,8 @@ export default function ClassRoster({ cls, onChanged }) {
             {markPaid
               ? 'The seat is recorded as settled and nothing is billed.'
               : cls.price > 0
-                ? `An invoice for ${money(cls.price)} is raised and emailed to the family, and they pay it in their portal.`
-                : 'This class has no price, so no invoice will be raised. Set tuition above if the family should be billed.'}
+                ? `${money(cls.price)} goes on the family's invoice, which waits under Invoices until you send it.`
+                : 'This class has no price, so there will be no invoice. Set tuition above if the family should be billed.'}
           </p>
         </form>
       )}

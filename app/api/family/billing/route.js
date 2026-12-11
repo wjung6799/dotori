@@ -3,6 +3,7 @@ import Enrollment from '@/lib/models/Enrollment';
 import SessionCredit from '@/lib/models/SessionCredit';
 import Order from '@/lib/models/Order';
 import Class from '@/lib/models/Class'; // registers the model for populate()
+import { draftSeatIds } from '@/lib/invoicing';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,8 @@ export async function GET() {
   await dbConnect();
   void Class;
 
-  const [enrollments, credits, orders] = await Promise.all([
+  const [drafts, enrollments, credits, orders] = await Promise.all([
+    draftSeatIds(user._id),
     Enrollment.find({ userId: user._id }).populate('classId', 'name schedule').sort({ enrolledAt: -1 }).lean(),
     // Only card purchases are billing events; offline Zelle grants show on the
     // credits page as grants, not as payments we took.
@@ -33,6 +35,8 @@ export async function GET() {
   const items = [];
 
   for (const e of enrollments) {
+    // Not billed yet: the amount is the office's to settle before it is sent.
+    if (e.paymentStatus === 'pending' && drafts.has(String(e._id))) continue;
     items.push({
       id: 'enr-' + String(e._id),
       kind: 'Class enrollment',

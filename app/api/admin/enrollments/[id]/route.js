@@ -55,7 +55,7 @@ export async function DELETE(request, { params }) {
     // so match either link.
     const invoice = await Invoice.findOne({
       $or: [{ enrollmentId: enrollment._id }, { enrollmentIds: enrollment._id }],
-      status: { $in: ['open', 'processing'] },
+      status: { $in: ['draft', 'open', 'processing'] },
     });
     if (invoice?.status === 'processing') {
       return Response.json(

@@ -3,25 +3,24 @@ import dbConnect from '@/lib/db';
 import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class';
-import {
-  createClassInvoice,
-  findOpenEnrollmentInvoice,
-  addSeatToInvoice,
-  sendInvoiceEmail,
-} from '@/lib/invoicing';
+import User from '@/lib/models/User';
+import { billSeat } from '@/lib/invoicing';
+import { termLabel } from '@/lib/registration';
+import { sendSeatConfirmed } from '@/lib/mailer';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
 // PATCH /api/admin/enrollment-requests/:id
-//   body { action: 'approve'|'decline', reason?, markPaid?, sendInvoice? }
-// Approving is the moment a seat becomes real and a family becomes billable, so
-// it does three things at once: create the Enrollment, raise the Invoice, and
-// close the request. Declining just records why.
+//   body { action: 'approve'|'decline', reason?, markPaid?, notify? }
+// Approving makes the seat real: it creates the Enrollment, puts the tuition on
+// the family's DRAFT invoice for the quarter, and closes the request. The family
+// is not billed here. The office edits the drafts and sends them from the
+// invoices page. Declining just records why.
 //
-// sendInvoice emails the bill as part of the approval. A family that asked for
-// the seat is waiting on exactly that email, so it defaults on for them; an
-// instructor's proposal keeps the old behaviour (the office sends by hand).
+// notify emails the family that the seat is confirmed, with no amount. A family
+// that asked for the seat is waiting for an answer, so it defaults on for them;
+// an instructor's proposal may be news to the family, so there it defaults off.
 export async function PATCH(request, { params }) {
   const admin = await getAdminUser();
   if (!admin) return forbidden();
@@ -87,10 +86,10 @@ export async function PATCH(request, { params }) {
     return Response.json({ error: `${cls.name} is now full (${seated}/${cls.capacity}).` }, { status: 409 });
   }
 
-  // markPaid means the money already arrived offline, so no bill goes out.
+  // markPaid means the money already arrived offline, so no bill is raised.
   const markPaid = body?.markPaid === true;
   const fromFamily = (req.source || 'tutor') === 'family';
-  const sendInvoice = typeof body?.sendInvoice === 'boolean' ? body.sendInvoice : fromFamily;
+  const notify = typeof body?.notify === 'boolean' ? body.notify : fromFamily;
 
   const enrollment = await Enrollment.create({
     userId: req.userId,
@@ -106,43 +105,20 @@ export async function PATCH(request, { params }) {
   });
 
   let invoice = null;
+  let merged = false;
+  let billError = false;
   if (!markPaid) {
     try {
-      // Same one-invoice-per-family rule as the enrollment desk: join an open
-      // enrollment invoice this quarter if there is one, else raise a fresh bill.
-      const open = await findOpenEnrollmentInvoice({ userId: req.userId, quarter: cls.quarter });
-      const tuitionCents = Math.round(Number(cls.price || 0) * 100);
-      if (open && tuitionCents > 0) {
-        invoice = await addSeatToInvoice({ invoice: open, cls, studentName: req.studentName, tuitionCents, priceOption: null, enrollmentId: enrollment._id });
-      } else {
-        invoice = await createClassInvoice({
-          user: { _id: req.userId },
-          enrollment,
-          cls,
-          issuedBy: adminName,
-          notes: req.note,
-        });
-      }
+      ({ invoice, merged } = await billSeat({
+        userId: req.userId,
+        enrollment,
+        cls,
+        issuedBy: adminName,
+        notes: req.note,
+      }));
     } catch (err) {
+      billError = true;
       console.error('Invoice creation failed approving request', id, err);
-    }
-  }
-
-  // Same send as the invoices console: the bill as it stands now (a merged
-  // sibling invoice goes out whole), stamped so the console shows it was sent.
-  // Best-effort: the seat and the bill are already real, and the office can
-  // still press Send from the invoices page if this fails.
-  let emailed = false;
-  if (sendInvoice && invoice && !markPaid) {
-    try {
-      const summary = (invoice.items.find((it) => it.kind === 'tuition')?.description || '').split(' — ')[0];
-      if (await sendInvoiceEmail(invoice, summary)) {
-        invoice.sentAt = new Date();
-        await invoice.save();
-        emailed = true;
-      }
-    } catch (err) {
-      console.error('Invoice email failed approving request', id, invoice.number, err?.message || err);
     }
   }
 
@@ -153,15 +129,42 @@ export async function PATCH(request, { params }) {
   if (invoice) req.invoiceId = invoice._id;
   await req.save();
 
+  // Best-effort: the seat is already real, so a mail outage must not fail the
+  // approval. The office is told when the email did not go.
+  let emailed = false;
+  if (notify) {
+    try {
+      const family = await User.findById(req.userId).select('email firstName lastName name').lean();
+      if (family?.email) {
+        await sendSeatConfirmed({
+          to: family.email,
+          parentName: [family.firstName, family.lastName].filter(Boolean).join(' ') || family.name || 'there',
+          studentName: req.studentName,
+          className: cls.name,
+          schedule: cls.schedule,
+          quarter: termLabel(cls.quarter),
+          invoiceToFollow: Boolean(invoice),
+          siteUrl: process.env.SITE_URL || 'https://www.dotorischool.org',
+        });
+        emailed = true;
+      }
+    } catch (err) {
+      console.error('Seat confirmation email failed approving request', id, err?.message || err);
+    }
+  }
+
   return Response.json({
     ok: true,
     status: 'approved',
-    invoice: invoice ? { number: invoice.number, subtotalCents: invoice.subtotalCents } : null,
+    invoice: invoice ? { number: invoice.number, subtotalCents: invoice.subtotalCents, merged } : null,
+    notify,
     emailed,
     invoiceNote: markPaid
-      ? 'Marked paid — no invoice raised.'
+      ? 'Marked paid, so there is no invoice.'
       : invoice
         ? null
-        : 'No invoice: this class has no price set.',
+        : billError
+          ? 'The invoice could not be created. Add it by hand.'
+          : 'No invoice: this class has no price set.',
   });
 }

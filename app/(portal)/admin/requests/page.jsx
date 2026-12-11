@@ -49,8 +49,9 @@ export default function AdminRequestsPage() {
   const [declining, setDeclining] = useState(''); // id of the request whose reason box is open
   const [reason, setReason] = useState('');
   const [paidIds, setPaidIds] = useState({}); // id -> "already paid offline"
-  // id -> "email the invoice now". Unset means the default for its source: on
-  // for a family's own ask (they are waiting for it), off for an instructor's.
+  // id -> "email the family that the seat is confirmed". Unset means the default
+  // for its source: on for a family's own ask (they are waiting for an answer),
+  // off for an instructor's.
   const [sendIds, setSendIds] = useState({});
   const [busyId, setBusyId] = useState('');
 
@@ -107,18 +108,16 @@ export default function AdminRequestsPage() {
           type: 'ok',
           text: `Declined — ${request.studentName} was not placed in ${request.class.name}.`,
         });
-      } else if (data.invoice && data.emailed) {
-        setMsg({
-          type: 'ok',
-          text: `Approved. Invoice ${data.invoice.number} for ${money(data.invoice.subtotalCents)} was emailed to the family and is in their portal.`,
-        });
-      } else if (data.invoice) {
-        setMsg({
-          type: 'ok',
-          text: `Approved. Invoice ${data.invoice.number} for ${money(data.invoice.subtotalCents)} is now waiting in the family's portal.`,
-        });
       } else {
-        setMsg({ type: 'ok', text: data.invoiceNote || 'Approved.' });
+        const told = data.emailed
+          ? ' The family was emailed that the seat is confirmed.'
+          : data.notify
+            ? ' The confirmation email did not go out, so let the family know.'
+            : '';
+        const bill = data.invoice
+          ? ` ${money(data.invoice.subtotalCents)} is waiting under Invoices on ${data.invoice.number}, not sent yet.`
+          : ` ${data.invoiceNote || ''}`;
+        setMsg({ type: data.notify && !data.emailed ? 'warn' : 'ok', text: `Approved.${told}${bill}`.trim() });
       }
 
       setDeclining('');
@@ -167,8 +166,8 @@ export default function AdminRequestsPage() {
       <p className="muted small" style={{ marginTop: 0, marginBottom: '1.1rem' }}>
         Instructors propose a placement when they think a student is ready for a class, and
         families can ask for a seat from their portal. Either way the office decides the level.
-        Approving one creates the enrollment <em>and</em> raises an invoice the family pays
-        themselves in their portal — nobody has to chase them for a check.
+        Approving one confirms the seat and puts the tuition on an invoice that waits under{' '}
+        <a href="/admin/invoices">Invoices</a>, where you can change it before sending it.
       </p>
 
       {loadError ? <div className="notice err">{loadError}</div> : null}
@@ -204,8 +203,6 @@ export default function AdminRequestsPage() {
         const alreadyPaid = paidIds[r.id] === true;
         const fromFamily = isFamily(r);
         const wantsEmail = sendIds[r.id] ?? fromFamily;
-        // Nothing to email when no invoice will be raised.
-        const emailMoot = alreadyPaid || free;
 
         return (
           <div className="card" key={r.id}>
@@ -257,19 +254,17 @@ export default function AdminRequestsPage() {
             {free ? (
               <div className="notice warn" style={{ marginTop: '0.9rem', marginBottom: 0 }}>
                 <strong>{r.class.name}</strong> has no price set, so approving this will seat the
-                student but <strong>will not</strong> raise an invoice. Set the tuition in the{' '}
+                student but <strong>will not</strong> create an invoice. Set the tuition in the{' '}
                 <a href="/admin/classes">class catalog</a> first if the family should be billed.
               </div>
             ) : (
               <div className="row" style={{ marginTop: '0.9rem' }}>
                 <div className="main">
-                  <div className="strong">Tuition to bill</div>
+                  <div className="strong">Tuition</div>
                   <div className="muted small">
                     {alreadyPaid
-                      ? 'Marked paid offline — no invoice will go out.'
-                      : wantsEmail
-                        ? "Approving raises this as an invoice in the family's portal and emails it to them."
-                        : "Approving raises this as an invoice in the family's portal."}
+                      ? 'Marked paid offline, so there is no invoice.'
+                      : 'Waits under Invoices. The family does not see an amount until you send it.'}
                   </div>
                 </div>
                 <div className="meta strong nowrap">{money(r.class.priceCents)}</div>
@@ -333,7 +328,7 @@ export default function AdminRequestsPage() {
                     decide(r, {
                       action: 'approve',
                       markPaid: alreadyPaid,
-                      sendInvoice: !emailMoot && wantsEmail,
+                      notify: wantsEmail,
                     })
                   }
                 >
@@ -369,23 +364,17 @@ export default function AdminRequestsPage() {
                 </label>
                 <label
                   className="small muted"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    cursor: emailMoot ? 'not-allowed' : 'pointer',
-                    opacity: emailMoot ? 0.5 : 1,
-                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}
                 >
                   <input
                     type="checkbox"
-                    checked={!emailMoot && wantsEmail}
-                    disabled={busy || emailMoot}
+                    checked={wantsEmail}
+                    disabled={busy}
                     onChange={(e) =>
                       setSendIds((prev) => ({ ...prev, [r.id]: e.target.checked }))
                     }
                   />
-                  Email the invoice to the family now
+                  Email the family that the seat is confirmed
                 </label>
               </div>
             )}

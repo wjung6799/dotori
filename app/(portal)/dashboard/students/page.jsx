@@ -256,8 +256,8 @@ export default function StudentsPage() {
                             ) : null}
                           </div>
                         </div>
-                        <span className={en.paymentStatus === 'paid' ? 'pill ok' : 'pill warn'}>
-                          {en.paymentStatus === 'paid' ? 'Paid' : 'Payment pending'}
+                        <span className={en.paymentStatus === 'paid' || en.invoicePending ? 'pill ok' : 'pill warn'}>
+                          {en.paymentStatus === 'paid' ? 'Paid' : en.invoicePending ? 'Seat confirmed' : 'Payment pending'}
                         </span>
                       </div>
                     );

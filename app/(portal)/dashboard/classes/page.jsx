@@ -234,7 +234,7 @@ export default function ClassesPage() {
         closeForm();
         setMsg({
           type: 'ok',
-          text: "Request sent. The school will review it, and you'll get an invoice by email once the seat is confirmed.",
+          text: "Request sent. The school will review it and email you when the seat is confirmed. The invoice comes separately.",
         });
         loadRequests();
         // The confirmation sits at the top of the page, usually off-screen from
@@ -326,8 +326,8 @@ export default function ClassesPage() {
                   </span>
                   {en.quarter ? <div className="meta small">{quarterLabel(en.quarter)}</div> : null}
                 </span>
-                <span className={`pill ${en.paymentStatus === 'paid' ? 'ok' : 'warn'}`}>
-                  {en.paymentStatus === 'paid' ? 'Enrolled' : 'Payment pending'}
+                <span className={`pill ${en.paymentStatus === 'paid' || en.invoicePending ? 'ok' : 'warn'}`}>
+                  {en.paymentStatus === 'paid' ? 'Enrolled' : en.invoicePending ? 'Seat confirmed' : 'Payment pending'}
                 </span>
               </div>
             ))}

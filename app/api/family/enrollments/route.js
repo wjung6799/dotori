@@ -1,11 +1,14 @@
 import dbConnect from '@/lib/db';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class'; // registers the Class model for populate()
+import { draftSeatIds } from '@/lib/invoicing';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
 // GET /api/family/enrollments
+// A seat whose bill the office has not sent yet comes back with invoicePending
+// and no amount: the price can still change before the bill goes out.
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -16,7 +19,14 @@ export async function GET() {
     const enrollments = await Enrollment.find({ userId: user._id })
       .populate('classId')
       .sort({ enrolledAt: -1 });
-    return Response.json({ enrollments });
+    const drafts = await draftSeatIds(user._id);
+    return Response.json({
+      enrollments: enrollments.map((e) => {
+        const row = e.toObject();
+        if (!drafts.has(String(e._id)) || e.paymentStatus !== 'pending') return row;
+        return { ...row, amountPaid: null, invoicePending: true };
+      }),
+    });
   } catch (err) {
     console.error('Enrollments fetch error:', err);
     return Response.json({ error: 'Failed to fetch enrollments.' }, { status: 500 });

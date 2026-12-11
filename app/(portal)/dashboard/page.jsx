@@ -12,6 +12,7 @@ import Class from '@/lib/models/Class'; // registers the model for populate()
 import Tutor from '@/lib/models/Tutor'; // registers the model for populate()
 import { getCurrentUser } from '@/lib/auth-helpers';
 import { annotateSessions } from '@/lib/bookingSession';
+import { draftSeatIds } from '@/lib/invoicing';
 
 import LocalTime from '../LocalTime';
 import { SessionTypeDetail, SessionTypePill } from '../SessionType';
@@ -43,7 +44,8 @@ export default async function OverviewPage() {
 
   const now = new Date();
 
-  const [credits, upcomingRaw, enrollments, surveys, reports, feedback] = await Promise.all([
+  const [unbilled, credits, upcomingRaw, enrollments, surveys, reports, feedback] = await Promise.all([
+    draftSeatIds(user._id),
     SessionCredit.find({ userId: user._id, remainingSessions: { $gt: 0 } })
       .populate('tutorId', 'name')
       .lean(),
@@ -99,7 +101,9 @@ export default async function OverviewPage() {
   }
   // Class tuition is settled with the office, not in the portal, so the action
   // here is to talk to us — pointing at billing would be a dead end.
-  const pendingPayment = enrollments.filter((e) => e.paymentStatus !== 'paid');
+  // A seat whose bill has not been sent yet owes nothing the family can act on.
+  const owes = (e) => e.paymentStatus !== 'paid' && !unbilled.has(String(e._id));
+  const pendingPayment = enrollments.filter(owes);
   if (pendingPayment.length > 0) {
     todos.push({
       text: `Tuition is outstanding on ${pendingPayment.length} class enrollment${pendingPayment.length === 1 ? '' : 's'}.`,
@@ -259,7 +263,7 @@ export default async function OverviewPage() {
                         <div key={String(en._id)}>
                           • {en.classId?.name || 'Class'}
                           {en.classId?.schedule ? <span className="muted"> · {en.classId.schedule}</span> : null}
-                          {en.paymentStatus === 'paid' ? null : (
+                          {!owes(en) ? null : (
                             <span style={{ color: 'var(--warn)', fontWeight: 700 }}> · payment pending</span>
                           )}
                         </div>

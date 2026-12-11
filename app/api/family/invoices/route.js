@@ -13,7 +13,15 @@ export async function GET() {
   if (!user) return unauthorized();
 
   await dbConnect();
-  const invoices = await Invoice.find({ userId: user._id }).sort({ issuedAt: -1 }).lean();
+  // A draft is the office's working copy, so the family never sees one, not even
+  // after it was cancelled unsent (only a bill that went out has a due date).
+  const invoices = await Invoice.find({
+    userId: user._id,
+    status: { $ne: 'draft' },
+    $nor: [{ status: 'void', dueAt: null }],
+  })
+    .sort({ issuedAt: -1 })
+    .lean();
 
   // Anything the family can act on first, then newest.
   const rank = { open: 0, processing: 1, paid: 2, void: 3 };

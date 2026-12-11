@@ -7,9 +7,45 @@ import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
+// One row for the office's screens, with the family attached so nobody needs a
+// second lookup to chase a bill.
+function toRow(i, now) {
+  return {
+    id: String(i._id),
+    number: i.number,
+    quarter: i.quarter || '',
+    studentName: i.studentName,
+    family:
+      [i.userId?.firstName, i.userId?.lastName].filter(Boolean).join(' ') ||
+      i.userId?.name ||
+      i.userId?.email ||
+      'Unknown family',
+    email: i.userId?.email || '',
+    items: (i.items || []).map((it) => ({
+      description: it.description,
+      detail: it.detail || '',
+      amountCents: it.amountCents,
+      kind: it.kind,
+    })),
+    subtotalCents: i.subtotalCents,
+    status: i.status,
+    // Overdue is derived, not stored — a stored flag would need a cron to stay
+    // true and would be wrong the moment a due date is edited.
+    overdue: Boolean(i.status === 'open' && i.dueAt && new Date(i.dueAt).getTime() < now),
+    dueAt: i.dueAt,
+    sentAt: i.sentAt,
+    issuedAt: i.issuedAt,
+    paidAt: i.paidAt,
+    paymentMethod: i.paymentMethod,
+    adjustmentCents: i.adjustmentCents,
+    totalPaidCents: i.totalPaidCents,
+    lastPaymentError: i.lastPaymentError || '',
+  };
+}
+
 // GET /api/admin/invoices?status=open
-// Everything the school has billed, newest first, with the family attached so
-// the office can chase without a second lookup.
+// Everything the school has billed, newest first, plus `drafts`: the bills still
+// waiting to be sent, oldest first, whatever the status filter says.
 export async function GET(request) {
   if (!(await getAdminUser())) return forbidden();
 
@@ -18,13 +54,21 @@ export async function GET(request) {
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status');
-  const filter = ['open', 'processing', 'paid', 'void'].includes(status) ? { status } : {};
+  const filter = ['open', 'processing', 'paid', 'void'].includes(status)
+    ? { status }
+    : { status: { $ne: 'draft' } };
 
-  const invoices = await Invoice.find(filter)
-    .populate('userId', 'firstName lastName name email phone')
-    .sort({ issuedAt: -1 })
-    .limit(500)
-    .lean();
+  const [invoices, drafts] = await Promise.all([
+    Invoice.find(filter)
+      .populate('userId', 'firstName lastName name email phone')
+      .sort({ issuedAt: -1 })
+      .limit(500)
+      .lean(),
+    Invoice.find({ status: 'draft' })
+      .populate('userId', 'firstName lastName name email phone')
+      .sort({ issuedAt: 1 })
+      .lean(),
+  ]);
 
   const now = Date.now();
 
@@ -57,31 +101,8 @@ export async function GET(request) {
   ]);
 
   return Response.json({
-    invoices: invoices.map((i) => ({
-      id: String(i._id),
-      number: i.number,
-      studentName: i.studentName,
-      family:
-        [i.userId?.firstName, i.userId?.lastName].filter(Boolean).join(' ') ||
-        i.userId?.name ||
-        i.userId?.email ||
-        'Unknown family',
-      email: i.userId?.email || '',
-      items: i.items || [],
-      subtotalCents: i.subtotalCents,
-      status: i.status,
-      // Overdue is derived, not stored — a stored flag would need a cron to stay
-      // true and would be wrong the moment a due date is edited.
-      overdue: i.status === 'open' && i.dueAt && new Date(i.dueAt).getTime() < now,
-      dueAt: i.dueAt,
-      sentAt: i.sentAt,
-      issuedAt: i.issuedAt,
-      paidAt: i.paidAt,
-      paymentMethod: i.paymentMethod,
-      adjustmentCents: i.adjustmentCents,
-      totalPaidCents: i.totalPaidCents,
-      lastPaymentError: i.lastPaymentError || '',
-    })),
+    invoices: invoices.map((i) => toRow(i, now)),
+    drafts: drafts.map((i) => toRow(i, now)),
     totals: {
       outstandingCents: agg?.outstandingCents || 0,
       processingCents: agg?.processingCents || 0,

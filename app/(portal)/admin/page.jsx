@@ -2201,7 +2201,7 @@ function AddEnrollmentForm({ onAdded }) {
         const d = await res.json().catch(() => ({}));
         if (!res.ok) { setMsg({ ok: false, text: d.error || 'Failed to enroll.' }); return; }
         const disc = d.discountsApplied?.length ? ` · ${d.discountsApplied.join(', ')}` : '';
-        setMsg({ ok: true, text: `${d.seats} seats on invoice ${d.invoice.number} — $${(d.invoice.subtotalCents / 100).toLocaleString()}${disc}.` });
+        setMsg({ ok: true, text: `${d.seats} seats on invoice ${d.invoice.number} — $${(d.invoice.subtotalCents / 100).toLocaleString()}${disc}. Not sent yet: it is waiting under Invoices.` });
       } else {
         // One request per seat: a single enroll, or paid seats (no invoice).
         const results = [];
@@ -2215,8 +2215,8 @@ function AddEnrollmentForm({ onAdded }) {
           if (!res.ok) { setMsg({ ok: false, text: d.error || 'Failed to enroll.' }); return; }
           results.push(d);
         }
-        const invs = results.filter((d) => d.invoice).map((d) => d.invoice.number);
-        setMsg({ ok: true, text: invs.length ? `Enrolled — invoice${invs.length > 1 ? 's' : ''} ${invs.join(', ')}.` : `Enrolled ${results.length} seat${results.length > 1 ? 's' : ''}.` });
+        const invs = [...new Set(results.filter((d) => d.invoice).map((d) => d.invoice.number))];
+        setMsg({ ok: true, text: invs.length ? `Enrolled — invoice${invs.length > 1 ? 's' : ''} ${invs.join(', ')}. Not sent yet: waiting under Invoices.` : `Enrolled ${results.length} seat${results.length > 1 ? 's' : ''}.` });
       }
       setRows([{ studentName: '', classId: '', priceOption: '' }]);
       onAdded?.();

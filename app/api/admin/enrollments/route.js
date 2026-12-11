@@ -1,6 +1,6 @@
 import dbConnect from '@/lib/db';
 import Enrollment from '@/lib/models/Enrollment';
-import { createClassInvoice, findOpenEnrollmentInvoice, addSeatToInvoice } from '@/lib/invoicing';
+import { billSeat } from '@/lib/invoicing';
 import User from '@/lib/models/User';   // registers model for populate()
 import Class from '@/lib/models/Class'; // registers model for populate()
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
@@ -36,7 +36,8 @@ export async function GET(request) {
 
 // POST /api/admin/enrollments: place a student in a class. The office assigns
 // seats — families do not sign themselves up — so this is where a bill starts.
-// When the seat is not already settled, an Invoice is raised for the class price
+// When the seat is not already settled, its tuition goes on the family's draft
+// invoice; the office reviews it and sends it from the invoices page,
 // and the family pays it themselves in the portal. Also feeds the live seat
 // counts on the public literacy schedule.
 export async function POST(request) {
@@ -106,23 +107,11 @@ export async function POST(request) {
     let mergedInto = null;
     if (paymentStatus !== 'paid') {
       try {
-        // If the family already has an OPEN enrollment invoice this quarter,
-        // this seat joins it — one invoice for the whole family, however the
-        // office enrolls. Otherwise a fresh bill is raised.
-        const open = await findOpenEnrollmentInvoice({ userId, quarter: cls.quarter });
-        const tuitionCents = priceOption ? Math.round(priceOption.price * 100) : Math.round(Number(cls.price || 0) * 100);
-        if (open && tuitionCents > 0) {
-          invoice = await addSeatToInvoice({ invoice: open, cls, studentName, tuitionCents, priceOption, enrollmentId: enrollment._id });
-          mergedInto = invoice.number;
-        } else {
-          invoice = await createClassInvoice({
-            user: { _id: userId },
-            enrollment,
-            cls,
-            priceOption,
-            issuedBy: 'admin',
-          });
-        }
+        // The seat goes on the family's draft for the quarter, or starts one.
+        // Nothing reaches the family until the office sends it.
+        const billed = await billSeat({ userId, enrollment, cls, priceOption, issuedBy: 'admin' });
+        invoice = billed.invoice;
+        if (billed.merged) mergedInto = invoice.number;
       } catch (invErr) {
         // The seat is real even if the paperwork failed; surface it rather than
         // rolling back a placement the office just made.

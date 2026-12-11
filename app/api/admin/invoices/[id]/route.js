@@ -3,14 +3,24 @@ import dbConnect from '@/lib/db';
 import Invoice from '@/lib/models/Invoice';
 import Enrollment from '@/lib/models/Enrollment';
 import SessionCredit from '@/lib/models/SessionCredit';
-import { activateInvoiceCredit, releaseInvoiceCredit, sendInvoiceEmail } from '@/lib/invoicing';
+import {
+  activateInvoiceCredit,
+  billSummary,
+  editDraft,
+  issueDraft,
+  releaseInvoiceCredit,
+  sendInvoiceEmail,
+} from '@/lib/invoicing';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
-// PATCH /api/admin/invoices/:id  body { action: 'mark_paid' | 'void' | 'reopen' | 'send', note? }
+// PATCH /api/admin/invoices/:id
+//   body { action: 'mark_paid' | 'void' | 'reopen' | 'send', note? }
+//   body { action: 'edit', rows, seenSubtotalCents }   (a draft's lines)
 // The office still takes Zelle and cash, so an invoice has to be settleable by
-// hand — and cancellable when a placement falls through.
+// hand — and cancellable when a placement falls through. 'send' issues a draft,
+// or emails an open bill again.
 export async function PATCH(request, { params }) {
   const admin = await getAdminUser();
   if (!admin) return forbidden();
@@ -33,6 +43,12 @@ export async function PATCH(request, { params }) {
 
   const note = (body?.note || '').toString().trim().slice(0, 500);
   const action = body?.action;
+
+  if (action === 'edit') {
+    const result = await editDraft({ id, rows: body?.rows, seenSubtotalCents: body?.seenSubtotalCents });
+    if (result.error) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true, subtotalCents: result.invoice.subtotalCents });
+  }
 
   if (action === 'mark_paid') {
     if (invoice.status === 'paid') {
@@ -102,16 +118,26 @@ export async function PATCH(request, { params }) {
     return Response.json({ ok: true, status: 'void' });
   }
 
+  if (action === 'send' && invoice.status === 'draft') {
+    // The office confirmed an amount; a bill that changed since is not the one
+    // they meant to send.
+    if (body?.seenSubtotalCents !== undefined && body.seenSubtotalCents !== invoice.subtotalCents) {
+      return Response.json({ error: 'The amount changed. Reload and check it before sending.' }, { status: 409 });
+    }
+    const result = await issueDraft(id);
+    if (result.error) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true, status: 'open', sentAt: result.invoice.sentAt });
+  }
+
   if (action === 'send') {
     // Email the family the bill as it stands now. Only a live bill is worth
     // sending; a void one is not owed, and paid/processing have already moved.
     if (invoice.status !== 'open') {
       return Response.json({ error: 'Only an open invoice can be sent.' }, { status: 409 });
     }
-    const summary = (invoice.items.find((it) => it.kind === 'tuition')?.description || '').split(' — ')[0];
     let sent = false;
     try {
-      sent = await sendInvoiceEmail(invoice, summary);
+      sent = await sendInvoiceEmail(invoice, billSummary(invoice));
     } catch (err) {
       console.error('Invoice send failed:', invoice.number, err?.message || err);
       return Response.json({ error: 'The email could not be sent. Try again.' }, { status: 502 });
@@ -136,10 +162,12 @@ export async function PATCH(request, { params }) {
         { status: 409 },
       );
     }
-    invoice.status = 'open';
+    // One that was cancelled before it was ever sent goes back to being a draft:
+    // only an issued bill has a due date.
+    invoice.status = invoice.dueAt ? 'open' : 'draft';
     invoice.voidedAt = null;
     await invoice.save();
-    return Response.json({ ok: true, status: 'open' });
+    return Response.json({ ok: true, status: invoice.status });
   }
 
   return Response.json({ error: 'Unknown action.' }, { status: 400 });

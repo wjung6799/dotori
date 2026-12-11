@@ -3,15 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import LocalTime from '../../LocalTime';
-
-// Everything server-side is integer cents; never let a dollar float near it.
-function money(cents) {
-  const c = cents || 0;
-  return '$' + (c / 100).toLocaleString('en-US', {
-    minimumFractionDigits: c % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-}
+import DraftInvoices, { money } from './DraftInvoices';
 
 // open = the family still owes it · processing = a bank debit (ACH) is clearing
 // and is NOT money in hand yet · paid = settled · void = cancelled.
@@ -24,7 +16,7 @@ function statusPill(status) {
 }
 
 const FILTERS = [
-  ['all', 'All invoices'],
+  ['all', 'All'],
   ['open', 'Open'],
   ['processing', 'Clearing'],
   ['paid', 'Paid'],
@@ -47,7 +39,7 @@ export default function AdminInvoicesPage() {
       const json = await res.json();
       setData(json);
     } catch (err) {
-      setData({ invoices: [], totals: {} });
+      setData({ invoices: [], drafts: [], totals: {} });
       setError(err.message || 'Could not load invoices.');
     }
   }, []);
@@ -141,9 +133,16 @@ export default function AdminInvoicesPage() {
         </div>
       </div>
 
+      <DraftInvoices
+        drafts={data?.drafts || []}
+        onChanged={() => load(status)}
+        act={act}
+        locked={Boolean(busyId)}
+      />
+
       <div className="card">
         <div className="card-head">
-          <h2>All invoices</h2>
+          <h2>Issued invoices</h2>
           <select
             className="input"
             style={{ width: 'auto' }}
@@ -163,8 +162,7 @@ export default function AdminInvoicesPage() {
           <div className="empty">
             <span className="ico">🧾</span>
             <p>
-              Nothing here. Invoices are raised when the office assigns an unpaid seat, so this
-              list fills up as classes are staffed.
+              Nothing here. Invoices show up in this list once they are issued.
             </p>
           </div>
         ) : (
