@@ -26,6 +26,7 @@ const QUARTERS = [
 const CATEGORIES = [
   ['reading', 'Reading'],
   ['writing', 'Writing'],
+  ['math', 'Math'],
   ['korean', 'Korean'],
   ['1on1', '1:1'],
   ['summer', 'Summer Camp'],

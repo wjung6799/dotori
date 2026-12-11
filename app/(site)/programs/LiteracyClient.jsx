@@ -15,6 +15,7 @@ const LEVEL_COLORS = {
   sapling: '#55743F',
   oak: '#5F4630',
   korean: '#7d9bc1',
+  math: '#4f8a8b',
   phonics: '#c98a3d',
   workshop: '#a58ec4',
   neutral: '#cfc6b8',

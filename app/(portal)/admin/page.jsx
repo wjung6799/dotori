@@ -1042,6 +1042,7 @@ export default function AdminPage() {
                   >
                     <option value="reading">Reading</option>
                     <option value="writing">Writing</option>
+                    <option value="math">Math</option>
                     <option value="korean">Korean</option>
                     <option value="1on1">1:1</option>
                     <option value="summer">Summer Camp</option>

@@ -13,10 +13,11 @@ import Link from 'next/link';
 // packages and booked at /dashboard/booking, so those cards only point there.
 
 
-const CATEGORY_ORDER = ['reading', 'writing', 'korean', 'summer', '1on1'];
+const CATEGORY_ORDER = ['reading', 'writing', 'math', 'korean', 'summer', '1on1'];
 const CATEGORY_LABEL = {
   reading: 'Reading',
   writing: 'Writing',
+  math: 'Math',
   korean: 'Korean',
   summer: 'Summer Camp',
   '1on1': 'Private & semi-private',
@@ -58,6 +59,15 @@ const termOrder = (q) => {
   const i = SEASONS.indexOf(season);
   return (Number(year) || 9999) * 10 + (i === -1 ? 9 : i);
 };
+
+// Within a category: by term, then level, then name, so the A and B sections of
+// one class ("Book Club A (Sapling)", "Book Club B (Sapling)") sit side by side
+// and a family can compare their times.
+const LEVELS = ['acorn', 'sprout', 'sapling', 'oak'];
+const byTermLevelName = (a, b) =>
+  termOrder(a.quarter) - termOrder(b.quarter) ||
+  LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) ||
+  String(a.name || '').localeCompare(String(b.name || ''));
 
 export default function ClassesPage() {
   const [classes, setClasses] = useState(null); // null = loading
@@ -158,10 +168,10 @@ export default function ClassesPage() {
     if (r.status === 'pending' || r.status === 'declined') openRequests.push(r);
   }
 
-  // Group the catalog by category, keeping the school's own ordering.
+  // Group the catalog by category.
   const groups = [];
   for (const key of CATEGORY_ORDER) {
-    const inGroup = (classes || []).filter((c) => c.category === key);
+    const inGroup = (classes || []).filter((c) => c.category === key).sort(byTermLevelName);
     if (inGroup.length) groups.push({ key, label: CATEGORY_LABEL[key], classes: inGroup });
   }
   const other = (classes || []).filter((c) => !CATEGORY_ORDER.includes(c.category));

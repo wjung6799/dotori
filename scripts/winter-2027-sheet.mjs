@@ -1,6 +1,8 @@
-// Apply the Winter 2027 class sheet to the database: the term's 15 group
+// Apply the Winter 2027 class sheet to the database: the term's 16 group
 // classes (tuition, class sizes, the schedule invoices print) and where each
-// sits on the public weekly timetable. Optionally the term's registration
+// sits on the public weekly timetable. Twin sections are lettered A and B in
+// the class name itself, which is what families, the office, invoices and
+// instructors all see. Optionally the term's registration
 // period, and pointing the public Programs timetable at the term.
 //
 // Dry run (the default; prints every change, writes nothing):
@@ -16,6 +18,8 @@
 //                              YYYY-MM-DD Pacific dates (opens A, closes B).
 //   --public                   the public Programs timetable shows winter-2027,
 //                              with the line under its heading set below.
+//   --show-timetable           take down the "Coming soon" card, so the public
+//                              timetable shows.
 //
 // .env.local points at PRODUCTION. --apply refuses unless --db names the
 // database the URI actually connects to, so the operator has to say which one.
@@ -24,9 +28,17 @@
 // sheet's fields; enrollments are separate documents and are never touched,
 // and an existing class keeps its manualEnrolled, active flag, online fee and
 // everything else. Idempotent: a second --apply reports everything unchanged.
+//
+// A row's `was` is the name its class had on the first Winter sheet (December
+// 3): that class is renamed in place rather than replaced, so its id survives.
+// DROPPED lists first-sheet classes with no row any more; they are set
+// active:false. A class with a student or a waiting request is never moved to
+// another time or dropped: the run stops before writing anything.
 import { registerHooks } from 'node:module';
 import mongoose from 'mongoose';
 import Class from '../lib/models/Class.js';
+import Enrollment from '../lib/models/Enrollment.js';
+import EnrollmentRequest from '../lib/models/EnrollmentRequest.js';
 import RegistrationWindow from '../lib/models/RegistrationWindow.js';
 import SiteSetting from '../lib/models/SiteSetting.js';
 import { DAY_SHORT, cleanTimetableFields, clockLabel, timeRange } from '../lib/timetable.js';
@@ -51,9 +63,8 @@ registerHooks({
   },
 });
 const { windowFromDates, serializeWindow } = await import('../lib/registration.js');
-const { PUBLIC_SCHEDULE_KEY, PUBLIC_SCHEDULE_NOTE_KEY, PUBLIC_SCHEDULE_NOTE_KO_KEY } = await import(
-  '../lib/publicSchedule.js'
-);
+const { PUBLIC_SCHEDULE_KEY, PUBLIC_SCHEDULE_NOTE_KEY, PUBLIC_SCHEDULE_NOTE_KO_KEY, PUBLIC_SCHEDULE_HIDDEN_KEY } =
+  await import('../lib/publicSchedule.js');
 
 const QUARTER = 'winter-2027';
 const WRITER = 'scripts/winter-2027-sheet.mjs';
@@ -63,8 +74,8 @@ const PUBLIC_NOTE_KO = '1월 4일(월) 개강 · 12주 학기 · 그룹 수업 8
 // ── Flags ────────────────────────────────────────────────────────────
 // Strict: a misspelt flag stops the run rather than being silently ignored.
 const USAGE =
-  'Usage: node --env-file=<env file> scripts/winter-2027-sheet.mjs [--apply --db <name>] [--retire-others] [--registration YYYY-MM-DD:YYYY-MM-DD] [--public]';
-const opts = { apply: false, db: null, retireOthers: false, registration: null, public: false };
+  'Usage: node --env-file=<env file> scripts/winter-2027-sheet.mjs [--apply --db <name>] [--retire-others] [--registration YYYY-MM-DD:YYYY-MM-DD] [--public] [--show-timetable]';
+const opts = { apply: false, db: null, retireOthers: false, registration: null, public: false, showTimetable: false };
 {
   const args = process.argv.slice(2);
   for (let i = 0; i < args.length; i++) {
@@ -77,6 +88,7 @@ const opts = { apply: false, db: null, retireOthers: false, registration: null, 
     if (flag === '--apply' && inline === undefined) opts.apply = true;
     else if (flag === '--retire-others' && inline === undefined) opts.retireOthers = true;
     else if (flag === '--public' && inline === undefined) opts.public = true;
+    else if (flag === '--show-timetable' && inline === undefined) opts.showTimetable = true;
     else if (flag === '--db') opts.db = value();
     else if (flag === '--registration') opts.registration = value();
     else fail(`Unknown option "${args[i]}".\n${USAGE}`);
@@ -100,33 +112,44 @@ if (opts.registration) {
 //     confirmed for Winter 2027.
 //   Vocabulary and Korean Phonics: $695 + $30 materials (owner; provisional
 //     for Vocabulary).
+//   Math Essentials: $895, 5 students (owner, December 10).
 const CORE = { price: 895, materialsFee: 0 };
 const BOOK_CLUB = { price: 895, materialsFee: 0 };
 const VOCABULARY = { price: 695, materialsFee: 30 };
 const KOREAN = { price: 695, materialsFee: 30 };
+const MATH = { price: 895, materialsFee: 0 };
 
-// In the owner's order. Where two classes start together on a day (Mon 4:30,
-// Mon 6:00, Thu 4:30, Thu 6:00) that order is the timetable's, via
-// scheduleOrder below. No 1:1 or Saturday entries: those are off the public
-// timetable this term. No notes; Korean titles blank (they fall back to the
-// English) except the Korean class.
+// In the owner's order (the December 10 sheet). Where two classes start
+// together on a day that order is the timetable's, via scheduleOrder below. No
+// 1:1 or Saturday entries: those are off the public timetable this term. Korean
+// titles blank (they fall back to the English) except the Korean class. Math
+// Essentials has no grade badge, since no badge says Gr. 3–5; its note does.
 const SHEET = [
   { name: 'Core Literacy (Acorn) - Mon',          category: 'reading', day: 'mon', start: '16:30', end: '17:50', level: 'acorn',   gradeBand: 'k1',  capacity: 4, ...CORE,       title: 'Core Literacy (Acorn)' },
-  { name: 'Book Club (Sapling) - Mon 4:30',       category: 'reading', day: 'mon', start: '16:30', end: '17:50', level: 'sapling', gradeBand: 'g45', capacity: 5, ...BOOK_CLUB,  title: 'Book Club (Sapling)', isNew: true },
-  { name: 'Vocabulary (Sprout) - Mon',            category: 'reading', day: 'mon', start: '18:00', end: '19:20', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...VOCABULARY, title: 'Vocabulary (Sprout)', isNew: true },
-  { name: 'Book Club (Sapling) - Mon 6:00',       category: 'reading', day: 'mon', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...BOOK_CLUB,  title: 'Book Club (Sapling)' },
+  { name: 'Book Club A (Sapling) - Mon',          category: 'reading', day: 'mon', start: '16:30', end: '17:50', level: 'sapling', gradeBand: 'g45', capacity: 5, ...BOOK_CLUB,  title: 'Book Club A (Sapling)', isNew: true, was: 'Book Club (Sapling) - Mon 4:30' },
+  { name: 'Book Club B (Sapling) - Mon',          category: 'reading', day: 'mon', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...BOOK_CLUB,  title: 'Book Club B (Sapling)', was: 'Book Club (Sapling) - Mon 6:00' },
   { name: 'Core Literacy (Sprout) - Tue',         category: 'reading', day: 'tue', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...CORE,       title: 'Core Literacy (Sprout)' },
-  { name: 'Core Literacy (Sapling) - Tue',        category: 'reading', day: 'tue', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...CORE,       title: 'Core Literacy (Sapling)' },
+  {
+    name: 'Math Essentials - Tue', category: 'math', day: 'tue', start: '16:30', end: '17:50', level: '', gradeBand: '', capacity: 5, ...MATH, title: 'Math Essentials', isNew: true,
+    note: 'Advanced Gr. 3 – Gr. 5', noteKo: '심화 3학년–5학년',
+    description:
+      'For advanced 3rd graders through 5th graders. Students should already know the four basic operations: addition, subtraction, multiplication, and division.',
+  },
+  { name: 'Core Literacy A (Sapling) - Tue',      category: 'reading', day: 'tue', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...CORE,       title: 'Core Literacy A (Sapling)', was: 'Core Literacy (Sapling) - Tue' },
+  { name: 'Vocabulary (Sprout) - Tue',            category: 'reading', day: 'tue', start: '18:00', end: '19:20', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...VOCABULARY, title: 'Vocabulary (Sprout)', isNew: true, was: 'Vocabulary (Sprout) - Mon' },
   { name: 'Korean Phonics (Hangeul) Lev.1 - Wed', category: 'korean',  day: 'wed', start: '14:30', end: '15:50', level: '',        gradeBand: 'k1',  capacity: 4, ...KOREAN,     title: 'Korean Phonics (Hangeul) Lev.1', titleKo: 'Korean Phonics (한글) Lev.1', isNew: true },
-  { name: 'Core Literacy (Sprout) - Wed',         category: 'reading', day: 'wed', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...CORE,       title: 'Core Literacy (Sprout)' },
-  { name: 'Core Literacy (Sapling) - Wed',        category: 'reading', day: 'wed', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...CORE,       title: 'Core Literacy (Sapling)' },
-  { name: 'Vocabulary (Sapling) - Thu',           category: 'reading', day: 'thu', start: '16:30', end: '17:50', level: 'sapling', gradeBand: 'g45', capacity: 5, ...VOCABULARY, title: 'Vocabulary (Sapling)', isNew: true },
-  { name: 'Book Club (Sprout) - Thu 4:30',        category: 'reading', day: 'thu', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...BOOK_CLUB,  title: 'Book Club (Sprout)' },
-  { name: 'Book Club (Sprout) - Thu 6:00',        category: 'reading', day: 'thu', start: '18:00', end: '19:20', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...BOOK_CLUB,  title: 'Book Club (Sprout)', isNew: true },
+  { name: 'Book Club A (Sprout) - Wed',           category: 'reading', day: 'wed', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...BOOK_CLUB,  title: 'Book Club A (Sprout)', was: 'Book Club (Sprout) - Thu 6:00' },
+  { name: 'Vocabulary (Sprout) - Wed',            category: 'reading', day: 'wed', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...VOCABULARY, title: 'Vocabulary (Sprout)', isNew: true },
+  { name: 'Core Literacy B (Sapling) - Wed',      category: 'reading', day: 'wed', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...CORE,       title: 'Core Literacy B (Sapling)', was: 'Core Literacy (Sapling) - Wed' },
+  { name: 'Vocabulary (Sapling) - Wed',           category: 'reading', day: 'wed', start: '18:00', end: '19:20', level: 'sapling', gradeBand: 'g45', capacity: 5, ...VOCABULARY, title: 'Vocabulary (Sapling)', isNew: true, was: 'Vocabulary (Sapling) - Thu' },
+  { name: 'Book Club B (Sprout) - Thu',           category: 'reading', day: 'thu', start: '16:30', end: '17:50', level: 'sprout',  gradeBand: 'g23', capacity: 5, ...BOOK_CLUB,  title: 'Book Club B (Sprout)', was: 'Book Club (Sprout) - Thu 4:30' },
   { name: 'Core Literacy (Oak) - Thu',            category: 'reading', day: 'thu', start: '18:00', end: '19:20', level: 'oak',     gradeBand: 'g68', capacity: 5, ...CORE,       title: 'Core Literacy (Oak)' },
   { name: 'Book Club (Acorn) - Fri',              category: 'reading', day: 'fri', start: '16:30', end: '17:50', level: 'acorn',   gradeBand: 'k1',  capacity: 4, ...BOOK_CLUB,  title: 'Book Club (Acorn)' },
   { name: 'Book Club (Oak) - Fri',                category: 'reading', day: 'fri', start: '18:00', end: '19:20', level: 'oak',     gradeBand: 'g68', capacity: 5, ...BOOK_CLUB,  title: 'Book Club (Oak)' },
 ];
+
+// On the first Winter sheet, off this one.
+const DROPPED = ['Core Literacy (Sprout) - Wed'];
 
 const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 
@@ -147,14 +170,15 @@ const WANT = SHEET.map((r) => {
     gradeBand: r.gradeBand,
     scheduleTitle: r.title,
     scheduleTitleKo: r.titleKo || '',
-    scheduleNote: '',
-    scheduleNoteKo: '',
+    scheduleNote: r.note || '',
+    scheduleNoteKo: r.noteKo || '',
     scheduleNew: r.isNew === true,
     scheduleOrder,
   });
   if (cleaned.error) fail(`Sheet error: ${r.name}: ${cleaned.error}`);
   return {
     name: r.name,
+    was: r.was || null,
     fields: {
       category: r.category,
       // The free-text schedule invoices and the portal print, in the existing
@@ -163,6 +187,8 @@ const WANT = SHEET.map((r) => {
       price: r.price,
       materialsFee: r.materialsFee,
       capacity: r.capacity,
+      // Only a row that has one; the office's own descriptions are left alone.
+      ...(r.description ? { description: r.description } : {}),
       ...cleaned.fields,
     },
   };
@@ -176,6 +202,8 @@ function current(doc, key) {
   switch (key) {
     case 'scheduleSlots':
       return (v || []).map(({ day, start, end }) => ({ day, start, end }));
+    case 'description':
+      return v || '';
     case 'scheduleNew':
       return v === true;
     case 'scheduleOrder':
@@ -231,7 +259,7 @@ const { host, name: dbName } = mongoose.connection;
 console.log(`\nWinter 2027 sheet · ${opts.apply ? 'APPLYING' : 'DRY RUN'}`);
 console.log(`  Connected to host ${host}, database "${dbName}"`);
 console.log(
-  `  Options: --retire-others ${opts.retireOthers ? 'on' : 'off'} · --registration ${opts.registration || 'off'} · --public ${opts.public ? 'on' : 'off'}`,
+  `  Options: --retire-others ${opts.retireOthers ? 'on' : 'off'} · --registration ${opts.registration || 'off'} · --public ${opts.public ? 'on' : 'off'} · --show-timetable ${opts.showTimetable ? 'on' : 'off'}`,
 );
 
 if (opts.db && opts.db !== dbName) {
@@ -256,9 +284,28 @@ try {
     throw new Error('Duplicate class names in the term; merge or rename them first. Nothing was written.');
   }
 
+  // Each row's stored class: by its name, else by the name it had before.
+  const storedFor = (w) => (byName.get(w.name) || (w.was && byName.get(w.was)) || [])[0] || null;
+  const dropped = existing.filter((c) => DROPPED.includes(c.name) && c.active !== false);
+
+  // Moving or dropping a class someone already holds or has asked for is the
+  // office's call to make with the family, never this script's.
+  const moving = WANT.map((w) => [storedFor(w), w]).filter(
+    ([cls, w]) => cls && !same(current(cls, 'scheduleSlots'), w.fields.scheduleSlots),
+  );
+  const held = [];
+  for (const cls of [...moving.map(([c]) => c), ...dropped]) {
+    const seats = await Enrollment.countDocuments({ classId: cls._id, paymentStatus: { $ne: 'refunded' } });
+    const asks = await EnrollmentRequest.countDocuments({ classId: cls._id, status: 'pending' });
+    if (seats || asks) held.push(`${cls.name}: ${seats} enrolled, ${asks} waiting`);
+  }
+  if (held.length) {
+    throw new Error(`These classes would change time or close but have students. Nothing was written.\n    ${held.join('\n    ')}`);
+  }
+
   log('Classes');
   for (const w of WANT) {
-    const [cls] = byName.get(w.name) || [];
+    const cls = storedFor(w);
     if (!cls) {
       tally.created++;
       log(`  + CREATE  ${w.name} · ${w.fields.schedule} · ${w.fields.capacity} max · $${w.fields.price}${w.fields.materialsFee ? ` + $${w.fields.materialsFee} materials` : ''}${w.fields.scheduleNew ? ' · New' : ''}`);
@@ -270,6 +317,10 @@ try {
 
     const changed = {};
     const diff = [];
+    if (cls.name !== w.name) {
+      changed.name = w.name;
+      diff.push(`renamed from "${cls.name}"`);
+    }
     for (const [key, want] of Object.entries(w.fields)) {
       const have = current(cls, key);
       if (same(have, want)) continue;
@@ -290,9 +341,15 @@ try {
 
   // Not on the sheet: listed; retired only when asked; never deleted (their
   // enrollments, invoices and reports still point at them).
-  const onSheet = new Set(WANT.map((w) => w.name));
+  const onSheet = new Set(WANT.map((w) => storedFor(w)).filter(Boolean).map((c) => String(c._id)));
   for (const cls of existing) {
-    if (onSheet.has(cls.name)) continue;
+    if (onSheet.has(String(cls._id))) continue;
+    if (dropped.includes(cls)) {
+      tally.retired++;
+      log(`  - DROP  ${cls.name} (${cls.schedule}): active true → false`);
+      if (opts.apply) await Class.updateOne({ _id: cls._id }, { $set: { active: false } });
+      continue;
+    }
     tally.notOnSheet++;
     const what = `${cls.name} (${cls.schedule || 'no schedule'})`;
     if (cls.active === false) {
@@ -359,6 +416,21 @@ try {
       }
     }
   }
+
+  if (opts.showTimetable) {
+    const row = await SiteSetting.findById(PUBLIC_SCHEDULE_HIDDEN_KEY).lean();
+    if (row?.value === true) {
+      log('Public timetable "Coming soon" card: up → taken down');
+      if (opts.apply) {
+        await SiteSetting.updateOne(
+          { _id: PUBLIC_SCHEDULE_HIDDEN_KEY },
+          { $set: { value: false, updatedBy: WRITER, updatedAt: new Date() } },
+        );
+      }
+    } else {
+      log('Public timetable "Coming soon" card: already down');
+    }
+  }
 } catch (err) {
   for (const line of lines) console.log(line);
   await mongoose.disconnect().catch(() => {});
@@ -369,8 +441,7 @@ try {
 console.log('');
 for (const line of lines) console.log(line);
 console.log(
-  `\nSummary: ${tally.created} created · ${tally.updated} updated · ${tally.unchanged} unchanged · ${tally.notOnSheet} not on sheet` +
-    (opts.retireOthers ? ` (${tally.retired} retired)` : ''),
+  `\nSummary: ${tally.created} created · ${tally.updated} updated · ${tally.unchanged} unchanged · ${tally.retired} hidden · ${tally.notOnSheet} others not on sheet`,
 );
 if (!opts.apply) console.log('Dry run: nothing was written. Re-run with --apply --db <name> to make these changes.');
 console.log('');

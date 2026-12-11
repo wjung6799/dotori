@@ -31,6 +31,18 @@ const T = {
           'Every student on their own curriculum inside a max-4 room',
         ],
       },
+      // A Winter 2027 group class; the term's catalog has the same facts. Update
+      // or take out when the term changes.
+      {
+        title: 'Math Essentials',
+        tag: 'New · Winter 2027',
+        duration: 'Tuesdays 4:30–5:50 PM · Advanced Gr. 3 – Gr. 5',
+        features: [
+          'Weekly 80-minute group class',
+          '5 students max',
+          'For students who already know addition, subtraction, multiplication, and division',
+        ],
+      },
       {
         title: 'AMC & Competition Math',
         tag: 'Our specialty',
@@ -98,6 +110,16 @@ const T = {
           '학군 일정에 맞춘 배치고사·HiCap 대비',
           '시기가 되면 SAT 등 표준화 시험 수학까지',
           '최대 4명 교실에서 각자 자기 커리큘럼으로',
+        ],
+      },
+      {
+        title: 'Math Essentials',
+        tag: '신규 · 2027 겨울학기',
+        duration: '화요일 오후 4:30–5:50 · 심화 3학년–5학년',
+        features: [
+          '주 1회 80분 그룹 수업',
+          '정원 5명',
+          '사칙연산을 할 수 있는 학생 대상',
         ],
       },
       {

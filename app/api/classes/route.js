@@ -26,8 +26,8 @@ export async function GET(request) {
       }),
     );
 
-    // Group by category order: reading → writing → korean → summer → 1on1
-    const catOrder = { reading: 0, writing: 1, korean: 2, summer: 3, '1on1': 4 };
+    // Group by category order: reading → writing → math → korean → summer → 1on1
+    const catOrder = { reading: 0, writing: 1, math: 2, korean: 3, summer: 4, '1on1': 5 };
     withCounts.sort((a, b) => (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9));
 
     return Response.json({ classes: withCounts });
