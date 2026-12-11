@@ -32,7 +32,7 @@ export default function AdminInvoicesPage() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
   const [voiding, setVoiding] = useState(null); // the invoice the void dialog is open for
-  const [msg, setMsg] = useState(null); // { type, text } after a void
+  const [msg, setMsg] = useState(null); // { type, text } after a void or reopen
 
   const load = useCallback(async (which) => {
     try {
@@ -94,6 +94,8 @@ export default function AdminInvoicesPage() {
             ? { type: 'warn', text: `${invoice.number} is void, but the email did not go out. Let ${invoice.family} know.` }
             : { type: 'ok', text: `${invoice.number} is void.${json.emailed ? ` ${invoice.family} was emailed that it is cancelled.` : ''}` },
         );
+      } else if (action === 'reopen') {
+        setMsg({ type: 'ok', text: `${invoice.number} is back under “Waiting to be sent”. Edit it there, then send it.` });
       }
     } catch (err) {
       setError(err.message || 'That change did not go through.');

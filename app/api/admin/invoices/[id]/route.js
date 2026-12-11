@@ -12,6 +12,7 @@ import {
   sendCancelledEmail,
   sendInvoiceEmail,
 } from '@/lib/invoicing';
+import { getStripe } from '@/lib/stripe';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -183,18 +184,34 @@ export async function PATCH(request, { params }) {
         { status: 409 },
       );
     }
-    // One that was cancelled before it was ever sent goes back to being a draft
-    // (only an issued bill has a due date). So does one the family was told is
-    // cancelled: it has to be sent again before they owe it.
-    if (invoice.voidEmailedAt) {
-      invoice.dueAt = null;
-      invoice.sentAt = null;
-      invoice.voidEmailedAt = null;
+    // A payment page the family left open still holds the old amount. Close it,
+    // or it could settle the bill after the office has changed it.
+    if (invoice.stripePaymentIntentId) {
+      try {
+        await getStripe().paymentIntents.cancel(invoice.stripePaymentIntentId);
+      } catch (err) {
+        if (err?.payment_intent?.status !== 'canceled') {
+          console.error('Could not cancel the payment on', invoice.number, err?.message || err);
+          return Response.json(
+            { error: 'The family started a payment on this invoice. Check it in Stripe before reopening.' },
+            { status: 409 },
+          );
+        }
+      }
+      invoice.stripePaymentIntentId = null;
+      invoice.paymentMethod = null;
+      invoice.adjustmentCents = 0;
+      invoice.adjustmentLabel = '';
     }
-    invoice.status = invoice.dueAt ? 'open' : 'draft';
+    // Always back to a draft, so it can be edited, and the family owes nothing
+    // until the office sends it again.
+    invoice.status = 'draft';
+    invoice.dueAt = null;
+    invoice.sentAt = null;
     invoice.voidedAt = null;
+    invoice.voidEmailedAt = null;
     await invoice.save();
-    return Response.json({ ok: true, status: invoice.status });
+    return Response.json({ ok: true, status: 'draft' });
   }
 
   return Response.json({ error: 'Unknown action.' }, { status: 400 });
