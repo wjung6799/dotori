@@ -120,7 +120,7 @@ export default async function OverviewPage() {
   } else if (upcoming.length === 0) {
     todos.push({
       text: `You have ${totalCredits} session credit${totalCredits === 1 ? '' : 's'} and nothing booked yet.`,
-      cta: 'Book a 1:1 session',
+      cta: 'Book a semi-private session',
       href: '/dashboard/booking',
     });
   }
@@ -135,7 +135,7 @@ export default async function OverviewPage() {
           <p className="lede">Everything for your family, in one place.</p>
         </div>
         <Link href="/dashboard/booking" className="btn btn-primary">
-          Book a 1:1 session
+          Book a semi-private session
         </Link>
       </div>
 
@@ -197,7 +197,7 @@ export default async function OverviewPage() {
         {upcoming.length === 0 ? (
           <div className="empty">
             <span className="ico" aria-hidden="true">📅</span>
-            <p>No 1:1 sessions booked yet. Pick an open time on the booking page.</p>
+            <p>No semi-private sessions booked yet. Pick an open time on the booking page.</p>
           </div>
         ) : (
           <div className="stack">

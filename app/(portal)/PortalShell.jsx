@@ -14,7 +14,8 @@ const FAMILY_NAV = [
     section: null,
     links: [
       { href: '/dashboard', label: 'Overview', icon: '◎', exact: true },
-      { href: '/dashboard/booking', label: 'Book a 1:1 session', icon: '🗓' },
+      // Shown only to families who book sessions with credits (see canBook in layout.jsx).
+      { href: '/dashboard/booking', label: 'Book a semi-private session', icon: '🗓', needsCredits: true },
       { href: '/dashboard/classes', label: 'Group classes', icon: '📚' },
     ],
   },
@@ -139,7 +140,7 @@ function titleFor(pathname, nav) {
   return 'Dotori Portal';
 }
 
-export default function PortalShell({ user, children }) {
+export default function PortalShell({ user, canBook = false, children }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const isAdmin = user?.role === 'admin';
@@ -147,7 +148,11 @@ export default function PortalShell({ user, children }) {
   // Whether this admin also has a Tutor profile linked; decides if the
   // instructor section joins their sidebar.
   const [teachesToo, setTeachesToo] = useState(false);
-  const nav = isAdmin && teachesToo ? [...ADMIN_NAV, ...TEACHING_FOR_ADMINS] : navFor(user?.role);
+  const fullNav = isAdmin && teachesToo ? [...ADMIN_NAV, ...TEACHING_FOR_ADMINS] : navFor(user?.role);
+  const nav = fullNav.map((g) => ({
+    ...g,
+    links: g.links.filter((l) => !l.needsCredits || canBook),
+  }));
 
   // Admin only, and once per shell mount: enough to notice a queue has filled up
   // without putting a request on every navigation.
@@ -274,7 +279,7 @@ export default function PortalShell({ user, children }) {
           >
             &#9776;
           </button>
-          <span className="title">{titleFor(pathname, nav)}</span>
+          <span className="title">{titleFor(pathname, fullNav)}</span>
         </div>
 
         <main className="portal-content">{children}</main>

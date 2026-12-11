@@ -1,7 +1,34 @@
 import './portal.css';
 import { auth } from '@/auth';
 import Providers from '@/components/Providers';
+import dbConnect from '@/lib/db';
+import Booking from '@/lib/models/Booking';
+import SessionCredit from '@/lib/models/SessionCredit';
 import PortalShell from './PortalShell';
+
+// Whether a family books sessions with credits at all: they hold a credit they can still
+// spend, or have a session booked they may need to move or cancel. Families who
+// only take group classes never see the booking page in their menu.
+async function booksSessions(userId) {
+  if (!userId) return false;
+  try {
+    await dbConnect();
+    const now = new Date();
+    const [credit, booking] = await Promise.all([
+      SessionCredit.exists({
+        userId,
+        remainingSessions: { $gt: 0 },
+        $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+      }),
+      Booking.exists({ userId, status: 'scheduled', startAt: { $gte: now } }),
+    ]);
+    return Boolean(credit || booking);
+  } catch (err) {
+    // A database hiccup must not take the menu item from someone who needs it.
+    console.error('Portal menu: could not check session credits', err);
+    return true;
+  }
+}
 
 // Root layout for the family portal. This is a SEPARATE root layout from
 // app/(site)/layout.jsx — its own <html>/<body> and its own stylesheet — so the
@@ -20,6 +47,8 @@ export const metadata = {
 
 export default async function PortalLayout({ children }) {
   const session = await auth();
+  const user = session?.user ?? null;
+  const canBook = user?.role === 'family' ? await booksSessions(user.id) : false;
 
   return (
     <html lang="en">
@@ -27,7 +56,7 @@ export default async function PortalLayout({ children }) {
           <body> before React hydrates; ignore that mismatch. */}
       <body suppressHydrationWarning>
         <Providers>
-          <PortalShell user={session?.user ?? null}>{children}</PortalShell>
+          <PortalShell user={user} canBook={canBook}>{children}</PortalShell>
         </Providers>
       </body>
     </html>
