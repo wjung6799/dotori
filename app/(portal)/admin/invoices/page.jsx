@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import LocalTime from '../../LocalTime';
 import DraftInvoices, { money } from './DraftInvoices';
+import VoidDialog from './VoidDialog';
 
 // open = the family still owes it · processing = a bank debit (ACH) is clearing
 // and is NOT money in hand yet · paid = settled · void = cancelled.
@@ -30,6 +31,8 @@ export default function AdminInvoicesPage() {
   const [status, setStatus] = useState('all');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [voiding, setVoiding] = useState(null); // the invoice the void dialog is open for
+  const [msg, setMsg] = useState(null); // { type, text } after a void
 
   const load = useCallback(async (which) => {
     try {
@@ -48,10 +51,10 @@ export default function AdminInvoicesPage() {
     load(status);
   }, [load, status]);
 
-  async function act(invoice, action) {
+  // `extra` is what the void dialog collected: { note, notify }.
+  async function act(invoice, action, extra) {
     if (busyId) return;
 
-    let note = '';
     if (action === 'mark_paid') {
       // Marking paid by hand moves real money in the books, so make the office
       // read the family's name and the amount before it happens.
@@ -68,26 +71,30 @@ export default function AdminInvoicesPage() {
           `They will be emailed the current bill — ${money(invoice.subtotalCents)}.`,
       );
       if (!ok) return;
-    } else if (action === 'void') {
-      const reason = window.prompt(
-        `Void ${invoice.number} for ${invoice.family}?\n\nReason (optional — saved on the invoice):`,
-        '',
-      );
-      if (reason === null) return; // Cancel, not an empty reason.
-      note = reason.trim();
+    } else if (action === 'void' && !extra) {
+      setVoiding(invoice);
+      return;
     }
 
     setBusyId(invoice.id);
     setError('');
+    setMsg(null);
     try {
       const res = await fetch(`/api/admin/invoices/${invoice.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(note ? { action, note } : { action }),
+        body: JSON.stringify({ action, ...extra }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'That change did not go through.');
       await load(status);
+      if (action === 'void') {
+        setMsg(
+          json.notify && !json.emailed
+            ? { type: 'warn', text: `${invoice.number} is void, but the email did not go out. Let ${invoice.family} know.` }
+            : { type: 'ok', text: `${invoice.number} is void.${json.emailed ? ` ${invoice.family} was emailed that it is cancelled.` : ''}` },
+        );
+      }
     } catch (err) {
       setError(err.message || 'That change did not go through.');
     } finally {
@@ -112,6 +119,20 @@ export default function AdminInvoicesPage() {
       </div>
 
       {error ? <div className="notice err">{error}</div> : null}
+      {msg ? <div className={`notice ${msg.type}`} role="status">{msg.text}</div> : null}
+
+      {voiding ? (
+        <VoidDialog
+          key={voiding.id}
+          invoice={voiding}
+          onClose={() => setVoiding(null)}
+          onVoid={(choice) => {
+            const invoice = voiding;
+            setVoiding(null);
+            act(invoice, 'void', choice);
+          }}
+        />
+      ) : null}
 
       <div className="grid" style={{ marginBottom: '1.1rem' }}>
         <div className="stat">

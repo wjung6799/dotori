@@ -12,7 +12,7 @@ import Class from '@/lib/models/Class'; // registers the model for populate()
 import Tutor from '@/lib/models/Tutor'; // registers the model for populate()
 import { getCurrentUser } from '@/lib/auth-helpers';
 import { annotateSessions } from '@/lib/bookingSession';
-import { draftSeatIds } from '@/lib/invoicing';
+import { unbilledSeatIds } from '@/lib/invoicing';
 
 import LocalTime from '../LocalTime';
 import { SessionTypeDetail, SessionTypePill } from '../SessionType';
@@ -45,7 +45,7 @@ export default async function OverviewPage() {
   const now = new Date();
 
   const [unbilled, credits, upcomingRaw, enrollments, surveys, reports, feedback] = await Promise.all([
-    draftSeatIds(user._id),
+    unbilledSeatIds(user._id),
     SessionCredit.find({ userId: user._id, remainingSessions: { $gt: 0 } })
       .populate('tutorId', 'name')
       .lean(),

@@ -1,14 +1,14 @@
 import dbConnect from '@/lib/db';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class'; // registers the Class model for populate()
-import { draftSeatIds } from '@/lib/invoicing';
+import { unbilledSeatIds } from '@/lib/invoicing';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
 // GET /api/family/enrollments
-// A seat whose bill the office has not sent yet comes back with invoicePending
-// and no amount: the price can still change before the bill goes out.
+// A seat with no live bill (not sent yet, or cancelled) comes back with
+// invoicePending and no amount: the price can still change before one goes out.
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -19,11 +19,11 @@ export async function GET() {
     const enrollments = await Enrollment.find({ userId: user._id })
       .populate('classId')
       .sort({ enrolledAt: -1 });
-    const drafts = await draftSeatIds(user._id);
+    const unbilled = await unbilledSeatIds(user._id);
     return Response.json({
       enrollments: enrollments.map((e) => {
         const row = e.toObject();
-        if (!drafts.has(String(e._id)) || e.paymentStatus !== 'pending') return row;
+        if (!unbilled.has(String(e._id)) || e.paymentStatus !== 'pending') return row;
         return { ...row, amountPaid: null, invoicePending: true };
       }),
     });

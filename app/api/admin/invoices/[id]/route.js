@@ -9,6 +9,7 @@ import {
   editDraft,
   issueDraft,
   releaseInvoiceCredit,
+  sendCancelledEmail,
   sendInvoiceEmail,
 } from '@/lib/invoicing';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
@@ -16,7 +17,8 @@ import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 export const dynamic = 'force-dynamic';
 
 // PATCH /api/admin/invoices/:id
-//   body { action: 'mark_paid' | 'void' | 'reopen' | 'send', note? }
+//   body { action: 'mark_paid' | 'reopen' | 'send' }
+//   body { action: 'void', note?, notify? }   notify emails the family, with the note
 //   body { action: 'edit', rows, seenSubtotalCents }   (a draft's lines)
 // The office still takes Zelle and cash, so an invoice has to be settleable by
 // hand — and cancellable when a placement falls through. 'send' issues a draft,
@@ -109,13 +111,32 @@ export async function PATCH(request, { params }) {
         { status: 409 },
       );
     }
+    if (invoice.status === 'void') {
+      return Response.json({ error: 'This invoice is already void.' }, { status: 409 });
+    }
+    // Nobody was told about a bill that never went out, so there is nothing to take back.
+    const notify = body?.notify === true && Boolean(invoice.sentAt);
     invoice.status = 'void';
     invoice.voidedAt = new Date();
     if (note) invoice.notes = note;
     await invoice.save();
     // Only after the void is durable does the unfulfilled session pack go.
     await releaseInvoiceCredit(invoice);
-    return Response.json({ ok: true, status: 'void' });
+
+    // The void stands even if the email does not go; the office is told which.
+    let emailed = false;
+    if (notify) {
+      try {
+        emailed = await sendCancelledEmail(invoice, note);
+      } catch (err) {
+        console.error('Cancellation email failed:', invoice.number, err?.message || err);
+      }
+      if (emailed) {
+        invoice.voidEmailedAt = new Date();
+        await invoice.save();
+      }
+    }
+    return Response.json({ ok: true, status: 'void', notify, emailed });
   }
 
   if (action === 'send' && invoice.status === 'draft') {
@@ -162,8 +183,14 @@ export async function PATCH(request, { params }) {
         { status: 409 },
       );
     }
-    // One that was cancelled before it was ever sent goes back to being a draft:
-    // only an issued bill has a due date.
+    // One that was cancelled before it was ever sent goes back to being a draft
+    // (only an issued bill has a due date). So does one the family was told is
+    // cancelled: it has to be sent again before they owe it.
+    if (invoice.voidEmailedAt) {
+      invoice.dueAt = null;
+      invoice.sentAt = null;
+      invoice.voidEmailedAt = null;
+    }
     invoice.status = invoice.dueAt ? 'open' : 'draft';
     invoice.voidedAt = null;
     await invoice.save();
