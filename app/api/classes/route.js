@@ -14,7 +14,9 @@ export async function GET(request) {
     if (searchParams.get('quarter')) filter.quarter = searchParams.get('quarter');
     if (searchParams.get('category')) filter.category = searchParams.get('category');
 
-    const classes = await Class.find(filter).sort({ createdAt: 1 });
+    // This route is public. priceOptions hold prices agreed with single families,
+    // named by student, so they never leave the office's own routes.
+    const classes = await Class.find(filter).select('-priceOptions').sort({ createdAt: 1 });
 
     const withCounts = await Promise.all(
       classes.map(async (c) => {

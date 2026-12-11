@@ -17,7 +17,8 @@ export async function GET() {
     await dbConnect();
     void Class; // ensure model is registered before populate
     const enrollments = await Enrollment.find({ userId: user._id })
-      .populate('classId')
+      // priceOptions name other families' students and prices.
+      .populate('classId', '-priceOptions')
       .sort({ enrolledAt: -1 });
     const unbilled = await unbilledSeatIds(user._id);
     return Response.json({
