@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import LocalTime from '../../LocalTime';
 import DraftInvoices, { money } from './DraftInvoices';
@@ -29,27 +29,34 @@ const FILTERS = [
 export default function AdminInvoicesPage() {
   const [data, setData] = useState(null); // null = first load not finished
   const [status, setStatus] = useState('all');
+  const [quarter, setQuarter] = useState(''); // '' = the current term, which the server names
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
   const [voiding, setVoiding] = useState(null); // the invoice the void dialog is open for
   const [msg, setMsg] = useState(null); // { type, text } after a void or reopen
 
-  const load = useCallback(async (which) => {
+  const latest = useRef(0);
+  const load = useCallback(async (which, term) => {
+    const turn = ++latest.current;
     try {
-      const qs = which && which !== 'all' ? `?status=${encodeURIComponent(which)}` : '';
-      const res = await fetch(`/api/admin/invoices${qs}`);
+      const params = new URLSearchParams();
+      if (which && which !== 'all') params.set('status', which);
+      if (term) params.set('quarter', term);
+      const res = await fetch(`/api/admin/invoices?${params}`);
       if (!res.ok) throw new Error('Could not load invoices.');
       const json = await res.json();
-      setData(json);
+      // Switching terms quickly must not leave the slower answer on screen.
+      if (turn === latest.current) setData(json);
     } catch (err) {
+      if (turn !== latest.current) return;
       setData({ invoices: [], drafts: [], totals: {} });
       setError(err.message || 'Could not load invoices.');
     }
   }, []);
 
   useEffect(() => {
-    load(status);
-  }, [load, status]);
+    load(status, quarter);
+  }, [load, status, quarter]);
 
   // `extra` is what the void dialog collected: { note, notify }.
   async function act(invoice, action, extra) {
@@ -87,7 +94,7 @@ export default function AdminInvoicesPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'That change did not go through.');
-      await load(status);
+      await load(status, quarter);
       if (action === 'void') {
         setMsg(
           json.notify && !json.emailed
@@ -118,6 +125,20 @@ export default function AdminInvoicesPage() {
             what has landed.
           </p>
         </div>
+        {data?.terms?.length ? (
+          <select
+            className="input"
+            style={{ width: 'auto' }}
+            value={quarter || data.quarter}
+            onChange={(e) => setQuarter(e.target.value)}
+            aria-label="Quarter"
+          >
+            {data.terms.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+            <option value="all">All quarters</option>
+          </select>
+        ) : null}
       </div>
 
       {error ? <div className="notice err">{error}</div> : null}
@@ -142,7 +163,10 @@ export default function AdminInvoicesPage() {
           {/* Dashes rather than zeros while loading: a real $0 and an unknown
               should not look the same to the office. */}
           <div className="value">{loading ? '—' : money(totals.outstandingCents)}</div>
-          <div className="hint">Open invoices families still owe</div>
+          <div className="hint">
+            Open invoices families still owe
+            {totals.otherOutstandingCents > 0 ? `. Another ${money(totals.otherOutstandingCents)} from other quarters` : ''}
+          </div>
         </div>
         <div className="stat">
           <div className="label">Clearing</div>
@@ -158,7 +182,7 @@ export default function AdminInvoicesPage() {
 
       <DraftInvoices
         drafts={data?.drafts || []}
-        onChanged={() => load(status)}
+        onChanged={() => load(status, quarter)}
         act={act}
         locked={Boolean(busyId)}
       />

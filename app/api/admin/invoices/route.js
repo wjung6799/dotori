@@ -3,6 +3,8 @@ import dbConnect from '@/lib/db';
 import Invoice from '@/lib/models/Invoice';
 import User from '@/lib/models/User';
 import { createInvoice } from '@/lib/invoicing';
+import RegistrationWindow from '@/lib/models/RegistrationWindow';
+import { currentTerm, termLabel, termOrder } from '@/lib/registration';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -43,9 +45,12 @@ function toRow(i, now) {
   };
 }
 
-// GET /api/admin/invoices?status=open
-// Everything the school has billed, newest first, plus `drafts`: the bills still
-// waiting to be sent, oldest first, whatever the status filter says.
+// GET /api/admin/invoices?status=open&quarter=fall-2026
+// One term's bills, newest first, and that term's money. Without `quarter` it is
+// the term whose registration started last, so the figures begin at $0 the day a
+// new term opens; 'all' is every term together. A bill belongs to the term it is
+// for, whenever it is paid. `drafts` are the bills still waiting to be sent,
+// oldest first, whatever the filters say.
 export async function GET(request) {
   if (!(await getAdminUser())) return forbidden();
 
@@ -53,10 +58,45 @@ export async function GET(request) {
   void User;
 
   const { searchParams } = new URL(request.url);
+  const now = Date.now();
+
+  // The stat cards sit above the status filter and each names a different
+  // status, so they come from every bill of the term, never from the rows below.
+  const sumWhen = (status, field) => ({
+    $sum: { $cond: [{ $eq: ['$status', status] }, { $ifNull: [field, 0] }, 0] },
+  });
+  const [byTerm, windows] = await Promise.all([
+    Invoice.aggregate([
+      { $match: { status: { $ne: 'draft' } } },
+      {
+        $group: {
+          _id: { $ifNull: ['$quarter', ''] },
+          outstandingCents: sumWhen('open', '$subtotalCents'),
+          processingCents: sumWhen('processing', '$subtotalCents'),
+          collectedCents: sumWhen('paid', '$totalPaidCents'),
+        },
+      },
+    ]),
+    RegistrationWindow.find().select('quarter opensAt').lean(),
+  ]);
+
+  const started = windows.filter((w) => new Date(w.opensAt).getTime() <= now).map((w) => w.quarter);
+  const terms = [...new Set([...byTerm.map((t) => t._id), ...started])]
+    .filter(Boolean)
+    .sort((a, b) => termOrder(b) - termOrder(a));
+
+  const asked = searchParams.get('quarter');
+  const quarter = asked === 'all' || terms.includes(asked) ? asked : currentTerm(windows) || terms[0] || 'all';
+  const inTerm = quarter === 'all' ? {} : { quarter };
+
+  const total = (field, rows) => rows.reduce((sum, r) => sum + r[field], 0);
+  const mine = quarter === 'all' ? byTerm : byTerm.filter((t) => t._id === quarter);
+
   const status = searchParams.get('status');
-  const filter = ['open', 'processing', 'paid', 'void'].includes(status)
-    ? { status }
-    : { status: { $ne: 'draft' } };
+  const filter = {
+    ...inTerm,
+    status: ['open', 'processing', 'paid', 'void'].includes(status) ? status : { $ne: 'draft' },
+  };
 
   const [invoices, drafts] = await Promise.all([
     Invoice.find(filter)
@@ -70,43 +110,17 @@ export async function GET(request) {
       .lean(),
   ]);
 
-  const now = Date.now();
-
-  // Totals describe the whole book, never just the rows below them: the three
-  // stat cards sit above the filter and each names a different status, so
-  // deriving them from the filtered page would zero two of them out the moment
-  // the office picks a status — and the .limit(500) above would quietly
-  // understate the third. Aggregate across every invoice instead.
-  const [agg] = await Invoice.aggregate([
-    {
-      $group: {
-        _id: null,
-        outstandingCents: {
-          $sum: {
-            $cond: [{ $eq: ['$status', 'open'] }, { $ifNull: ['$subtotalCents', 0] }, 0],
-          },
-        },
-        processingCents: {
-          $sum: {
-            $cond: [{ $eq: ['$status', 'processing'] }, { $ifNull: ['$subtotalCents', 0] }, 0],
-          },
-        },
-        collectedCents: {
-          $sum: {
-            $cond: [{ $eq: ['$status', 'paid'] }, { $ifNull: ['$totalPaidCents', 0] }, 0],
-          },
-        },
-      },
-    },
-  ]);
-
   return Response.json({
     invoices: invoices.map((i) => toRow(i, now)),
     drafts: drafts.map((i) => toRow(i, now)),
+    quarter,
+    terms: terms.map((value) => ({ value, label: termLabel(value) })),
     totals: {
-      outstandingCents: agg?.outstandingCents || 0,
-      processingCents: agg?.processingCents || 0,
-      collectedCents: agg?.collectedCents || 0,
+      outstandingCents: total('outstandingCents', mine),
+      processingCents: total('processingCents', mine),
+      collectedCents: total('collectedCents', mine),
+      // What is still owed for other terms, so a late bill is not lost from view.
+      otherOutstandingCents: total('outstandingCents', byTerm) - total('outstandingCents', mine),
     },
   });
 }
