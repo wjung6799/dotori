@@ -16,7 +16,7 @@ const FAMILY_NAV = [
       { href: '/dashboard', label: 'Overview', icon: '◎', exact: true },
       // Shown only to families who book sessions with credits (see canBook in layout.jsx).
       { href: '/dashboard/booking', label: 'Book a semi-private session', icon: '🗓', needsCredits: true },
-      { href: '/dashboard/classes', label: 'Group classes', icon: '📚' },
+      { href: '/dashboard/classes', label: 'Register for Classes', icon: '📚' },
     ],
   },
   {

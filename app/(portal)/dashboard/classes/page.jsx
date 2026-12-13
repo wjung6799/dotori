@@ -280,7 +280,7 @@ export default function ClassesPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Group classes</h1>
+          <h1>Register for Classes</h1>
           <p className="lede">
             Your students&rsquo; classes, and what&rsquo;s running this term.
           </p>
