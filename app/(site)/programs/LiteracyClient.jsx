@@ -407,6 +407,7 @@ function CatalogWeek({ days, dayIndexes, t, lang }) {
         {days.map((blocks, i) =>
           blocks.map((b, j) => {
             const note = ko ? b.noteKo : b.note;
+            const teacher = ko ? b.teacherKo : b.teacher;
             const full = b.seats ? b.seats.enrolled >= b.seats.capacity : false;
             return (
               <div
@@ -419,6 +420,7 @@ function CatalogWeek({ days, dayIndexes, t, lang }) {
                   {b.gradeBand ? <span className="lit-c-grade"> {t.grades[b.gradeBand]}</span> : null}
                   {b.isNew ? <span style={NEW_PILL}>{t.newBadge}</span> : null}
                 </div>
+                {teacher ? <div className="lit-c-teacher">{teacher}</div> : null}
                 {note ? <div className="lit-c-note">{note}</div> : null}
                 {b.times.map((time, k) => (
                   <div className="lit-c-time" key={k}>{time}</div>
@@ -584,6 +586,7 @@ export default function LiteracyClient({ schedule }) {
     .lit-class .lit-c-title { font-weight: 700; color: #4a3c28; font-size: 0.85rem; }
     .lit-class .lit-c-grade { color: #a08430; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
     .lit-class .lit-c-note { color: #a08430; font-size: 0.74rem; font-weight: 600; margin-top: 0.05rem; }
+    .lit-class .lit-c-teacher { color: #4a3c28; font-size: 0.76rem; font-weight: 600; margin-top: 0.1rem; }
     .lit-class .lit-c-time { color: #6b5b47; font-size: 0.78rem; margin-top: 0.2rem; }
     .lit-class .lit-c-max { color: #a0906f; font-size: 0.72rem; margin-top: 0.25rem; }
     .lit-class .lit-c-seats { color: #1e7a40; font-size: 0.74rem; font-weight: 700; margin-top: 0.25rem; }

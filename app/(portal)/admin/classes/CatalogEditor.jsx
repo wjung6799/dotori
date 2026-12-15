@@ -122,6 +122,8 @@ const BLANK = {
   scheduleTitleKo: '',
   scheduleNote: '',
   scheduleNoteKo: '',
+  scheduleTeacher: '',
+  scheduleTeacherKo: '',
   scheduleNew: false,
   // Tie-break among classes that start together; blank is 0.
   scheduleOrder: '',
@@ -285,6 +287,8 @@ export default function CatalogEditor() {
       scheduleTitleKo: c.scheduleTitleKo || '',
       scheduleNote: c.scheduleNote || '',
       scheduleNoteKo: c.scheduleNoteKo || '',
+      scheduleTeacher: c.scheduleTeacher || '',
+      scheduleTeacherKo: c.scheduleTeacherKo || '',
       scheduleNew: c.scheduleNew === true,
       scheduleOrder: c.scheduleOrder ? String(c.scheduleOrder) : '',
     });
@@ -955,13 +959,35 @@ export default function CatalogEditor() {
                   <p className="hint">Blank uses the English.</p>
                 </div>
                 <div className="field">
+                  <label htmlFor="cl-tt-teacher">Teacher</label>
+                  <input
+                    id="cl-tt-teacher"
+                    maxLength={80}
+                    value={form.scheduleTeacher}
+                    onChange={(e) => set('scheduleTeacher', e.target.value)}
+                    placeholder="e.g. Mrs. Jung"
+                  />
+                  <p className="hint">Shown under the title on the timetable. Blank shows no teacher.</p>
+                </div>
+                <div className="field">
+                  <label htmlFor="cl-tt-teacher-ko">Korean teacher name</label>
+                  <input
+                    id="cl-tt-teacher-ko"
+                    maxLength={80}
+                    value={form.scheduleTeacherKo}
+                    onChange={(e) => set('scheduleTeacherKo', e.target.value)}
+                    placeholder={form.scheduleTeacher}
+                  />
+                  <p className="hint">Blank uses the English.</p>
+                </div>
+                <div className="field">
                   <label htmlFor="cl-tt-note">Note</label>
                   <input
                     id="cl-tt-note"
                     maxLength={80}
                     value={form.scheduleNote}
                     onChange={(e) => set('scheduleNote', e.target.value)}
-                    placeholder="e.g. w/ Mrs. Jung"
+                    placeholder="e.g. Advanced Gr. 3 – Gr. 5"
                   />
                   <p className="hint">Optional small line under the title.</p>
                 </div>

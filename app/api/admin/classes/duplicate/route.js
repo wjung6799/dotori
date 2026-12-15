@@ -19,6 +19,8 @@ function timetableCopy(c) {
     scheduleTitleKo: c.scheduleTitleKo || '',
     scheduleNote: c.scheduleNote || '',
     scheduleNoteKo: c.scheduleNoteKo || '',
+    scheduleTeacher: c.scheduleTeacher || '',
+    scheduleTeacherKo: c.scheduleTeacherKo || '',
     scheduleOrder: Number(c.scheduleOrder) || 0,
     // Never carried: a class is not new in the term it was copied into.
     scheduleNew: false,
