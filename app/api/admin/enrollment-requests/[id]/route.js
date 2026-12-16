@@ -3,11 +3,11 @@ import dbConnect from '@/lib/db';
 import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class';
-import User from '@/lib/models/User';
 import { billSeat } from '@/lib/invoicing';
 import { termLabel } from '@/lib/registration';
 import { sendSeatConfirmed } from '@/lib/mailer';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
+import { familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -134,11 +134,11 @@ export async function PATCH(request, { params }) {
   let emailed = false;
   if (notify) {
     try {
-      const family = await User.findById(req.userId).select('email firstName lastName name').lean();
-      if (family?.email) {
+      const family = await familyRecipients(req.userId);
+      if (family.emails.length) {
         await sendSeatConfirmed({
-          to: family.email,
-          parentName: [family.firstName, family.lastName].filter(Boolean).join(' ') || family.name || 'there',
+          to: family.emails,
+          parentName: family.greeting,
           studentName: req.studentName,
           className: cls.name,
           schedule: cls.schedule,

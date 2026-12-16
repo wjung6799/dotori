@@ -79,6 +79,12 @@ export default function AdminPage() {
   const [familySurveys, setFamilySurveys] = useState([]);
   const [openSurveyKey, setOpenSurveyKey] = useState('');
   const [familySearch, setFamilySearch] = useState('');
+  // Linking a second parent's login to a family: which row's form is open, the
+  // email typed into it, and the last result.
+  const [linkFor, setLinkFor] = useState('');
+  const [linkEmail, setLinkEmail] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkMsg, setLinkMsg] = useState(null); // { familyId, type, text }
 
   // Enrollments
   const [enrollQuarter, setEnrollQuarter] = useState('');
@@ -260,15 +266,52 @@ export default function AdminPage() {
     );
 
   // ── Families filtering ──────────────────────────────────────
+  // A linked parent's name or email finds their family's row too.
   const filteredFamilies = (() => {
     const q = familySearch.toLowerCase();
     if (!q) return allFamilies;
-    return allFamilies.filter(
-      (f) =>
-        (f.firstName + ' ' + f.lastName).toLowerCase().includes(q) ||
-        f.email.toLowerCase().includes(q)
-    );
+    const matches = (u) =>
+      [u.firstName, u.lastName, u.name, u.email].filter(Boolean).join(' ').toLowerCase().includes(q);
+    return allFamilies.filter((f) => matches(f) || (f.guardians || []).some(matches));
   })();
+
+  // ── Second parent logins ────────────────────────────────────
+  async function linkParent(familyId) {
+    const email = linkEmail.trim();
+    if (!email || linkBusy) return;
+    setLinkBusy(true);
+    setLinkMsg(null);
+    try {
+      const res = await fetch('/api/admin/families/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ familyId, email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not link that login.');
+      setLinkFor('');
+      setLinkEmail('');
+      setLinkMsg({ familyId, type: 'ok', text: `${email} now signs in to this family.` });
+      await loadFamilies();
+    } catch (err) {
+      setLinkMsg({ familyId, type: 'err', text: err.message });
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
+  async function unlinkParent(familyId, guardian) {
+    if (!window.confirm(`Unlink ${guardian.email}? That login will stop seeing this family's classes, invoices and reports.`)) return;
+    setLinkMsg(null);
+    const res = await fetch(`/api/admin/families/link?userId=${guardian._id}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setLinkMsg({ familyId, type: 'err', text: data.error || 'Could not unlink that login.' });
+      return;
+    }
+    setLinkMsg({ familyId, type: 'ok', text: `${guardian.email} is no longer linked.` });
+    await loadFamilies();
+  }
 
   // ── Enrollment actions ──────────────────────────────────────
   // Track local price edits so input reflects state
@@ -708,8 +751,62 @@ export default function AdminPage() {
                           <tr>
                             <td>
                               <strong>
-                                {f.firstName} {f.lastName}
+                                {[f.firstName, f.lastName].filter(Boolean).join(' ') || f.name}
                               </strong>
+                              {(f.guardians || []).map((g) => (
+                                <div key={g._id} style={{ fontSize: '0.8rem', color: '#6b5b45', marginTop: 4, whiteSpace: 'nowrap' }}>
+                                  + {[g.firstName, g.lastName].filter(Boolean).join(' ') || g.name || 'Parent'}{' '}
+                                  <span style={{ color: '#9b8b77' }}>({g.email})</span>{' '}
+                                  <button
+                                    type="button"
+                                    onClick={() => unlinkParent(f._id, g)}
+                                    title="Stop this login from seeing the family"
+                                    style={{ border: 'none', background: 'none', color: '#b5532f', cursor: 'pointer', fontSize: '0.76rem', padding: 0 }}
+                                  >
+                                    unlink
+                                  </button>
+                                </div>
+                              ))}
+                              {linkFor === f._id ? (
+                                <form
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    linkParent(f._id);
+                                  }}
+                                  style={{ display: 'flex', gap: 4, marginTop: 6 }}
+                                >
+                                  <input
+                                    type="email"
+                                    autoFocus
+                                    placeholder="Other parent's sign-in email"
+                                    value={linkEmail}
+                                    onChange={(e) => setLinkEmail(e.target.value)}
+                                    style={{ padding: '3px 6px', border: '1px solid #ddd', borderRadius: 6, fontSize: '0.8rem', width: 200 }}
+                                  />
+                                  <button type="submit" disabled={linkBusy || !linkEmail.trim()} style={{ fontSize: '0.78rem', cursor: 'pointer' }}>
+                                    {linkBusy ? 'Linking…' : 'Link'}
+                                  </button>
+                                  <button type="button" onClick={() => { setLinkFor(''); setLinkEmail(''); }} style={{ fontSize: '0.78rem', cursor: 'pointer' }}>
+                                    Cancel
+                                  </button>
+                                </form>
+                              ) : (
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setLinkFor(f._id); setLinkEmail(''); setLinkMsg(null); }}
+                                    title="Let another parent's login see this family's classes, invoices and reports"
+                                    style={{ border: 'none', background: 'none', color: '#8b7355', cursor: 'pointer', fontSize: '0.76rem', padding: 0, marginTop: 4 }}
+                                  >
+                                    + link another parent's login
+                                  </button>
+                                </div>
+                              )}
+                              {linkMsg?.familyId === f._id ? (
+                                <div style={{ fontSize: '0.78rem', marginTop: 4, color: linkMsg.type === 'ok' ? '#2f7a4d' : '#b5532f', maxWidth: 320, whiteSpace: 'normal' }}>
+                                  {linkMsg.text}
+                                </div>
+                              ) : null}
                             </td>
                             <td>{f.email}</td>
                             <td>{f.phone || '–'}</td>

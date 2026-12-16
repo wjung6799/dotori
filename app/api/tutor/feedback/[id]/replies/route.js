@@ -1,10 +1,10 @@
 import dbConnect from '@/lib/db';
 import Feedback from '@/lib/models/Feedback';
-import User from '@/lib/models/User';
 import { unauthorized } from '@/lib/auth-helpers';
 import { getMyTutor } from '@/lib/tutor-helpers';
 import { canEditFeedback } from '@/lib/feedback-helpers';
 import { sendFeedbackReplyToFamily } from '@/lib/mailer';
+import { familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,11 +41,11 @@ export async function POST(request, { params }) {
 
   let emailed = false;
   try {
-    const family = await User.findById(fb.userId).select('email firstName name').lean();
-    if (family?.email) {
+    const family = await familyRecipients(fb.userId);
+    if (family.emails.length) {
       await sendFeedbackReplyToFamily({
-        to: family.email,
-        parentName: family.firstName || family.name || '',
+        to: family.emails,
+        parentName: family.greeting,
         tutorName: authorName,
         studentName: fb.studentName,
         siteUrl: process.env.SITE_URL || 'https://www.dotorischool.org',

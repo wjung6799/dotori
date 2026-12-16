@@ -146,10 +146,14 @@ export async function POST(request) {
   // Address the family by id or by email — the office thinks in email addresses.
   let family = null;
   if (body?.userId && mongoose.isValidObjectId(body.userId)) {
-    family = await User.findById(body.userId).select('_id email firstName lastName name students');
+    family = await User.findById(body.userId).select('_id email firstName lastName name students familyId');
   } else if (body?.email) {
     family = await User.findOne({ email: body.email.toString().trim().toLowerCase() })
-      .select('_id email firstName lastName name students');
+      .select('_id email firstName lastName name students familyId');
+  }
+  // A second parent's email bills the family it is linked to.
+  if (family?.familyId) {
+    family = await User.findById(family.familyId).select('_id email firstName lastName name students');
   }
   if (!family) {
     return Response.json({ error: 'No family found for that email.' }, { status: 404 });

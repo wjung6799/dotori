@@ -4,15 +4,19 @@ import Providers from '@/components/Providers';
 import dbConnect from '@/lib/db';
 import Booking from '@/lib/models/Booking';
 import SessionCredit from '@/lib/models/SessionCredit';
+import User from '@/lib/models/User';
 import PortalShell from './PortalShell';
 
 // Whether a family books sessions with credits at all: they hold a credit they can still
 // spend, or have a session booked they may need to move or cancel. Families who
 // only take group classes never see the booking page in their menu.
-async function booksSessions(userId) {
-  if (!userId) return false;
+async function booksSessions(signedInId) {
+  if (!signedInId) return false;
   try {
     await dbConnect();
+    // A second parent's login books on the family's account.
+    const me = await User.findById(signedInId).select('familyId').lean();
+    const userId = me?.familyId || signedInId;
     const now = new Date();
     const [credit, booking] = await Promise.all([
       SessionCredit.exists({

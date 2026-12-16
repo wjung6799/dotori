@@ -1,11 +1,11 @@
 import dbConnect from '@/lib/db';
 import RecurringBooking from '@/lib/models/RecurringBooking';
 import TutorSchedule from '@/lib/models/TutorSchedule';
-import User from '@/lib/models/User';
 import Tutor from '@/lib/models/Tutor';
 import { fillRecurringSeries } from '@/lib/recurring';
 import { DOW_LABELS, minuteLabel } from '@/lib/slots';
 import { sendRecurringUpdate } from '@/lib/mailer';
+import { familyRecipients } from '@/lib/family';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,14 +48,14 @@ export async function GET(request) {
       // Nothing to tell the family about → stay quiet.
       if (!fill.booked.length && !fill.skipped.length && !fill.paused) continue;
 
-      const user = await User.findById(s.userId).select('email firstName name').catch(() => null);
-      if (!user?.email) continue;
+      const family = await familyRecipients(s.userId).catch(() => null);
+      if (!family?.emails.length) continue;
       const tutor = await Tutor.findById(s.tutorId).select('name').catch(() => null);
 
       const weeklyLabel = `Every ${DOW_LABELS[s.dayOfWeek] || ''} at ${minuteLabel(s.startMinute)}`;
       await sendRecurringUpdate({
-        to: user.email,
-        parentName: user.firstName || user.name || '',
+        to: family.emails,
+        parentName: family.greeting,
         studentName: s.studentName,
         tutorName: tutor?.name || 'your tutor',
         weeklyLabel,

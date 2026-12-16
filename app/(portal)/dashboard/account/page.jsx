@@ -13,6 +13,8 @@ export default function AccountPage() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
+  // Set when this login is a second parent's, linked to the family's account.
+  const [linkedFamily, setLinkedFamily] = useState(null);
 
   // PUT /api/family/profile replaces the students array with whatever it is
   // given, so we hold the loaded list verbatim and send it straight back.
@@ -41,6 +43,7 @@ export default function AccountPage() {
         setLastName(u.lastName || '');
         setPhone(u.phone || '');
         setStudents(Array.isArray(u.students) ? u.students : []);
+        setLinkedFamily(u.linkedFamily || null);
       } catch (err) {
         if (cancelled) return;
         setFailed(true);
@@ -100,6 +103,15 @@ export default function AccountPage() {
       </div>
 
       {msg ? <div className={`notice ${msg.type}`}>{msg.text}</div> : null}
+
+      {linkedFamily ? (
+        <div className="notice info">
+          This login is part of the family account of{' '}
+          <strong>{linkedFamily.name || linkedFamily.email}</strong>
+          {linkedFamily.name ? ` (${linkedFamily.email})` : ''}. You see the same students, classes,
+          invoices, reports and feedback, and school emails go to both of you.
+        </div>
+      ) : null}
 
       <div className="card">
         <div className="card-head">

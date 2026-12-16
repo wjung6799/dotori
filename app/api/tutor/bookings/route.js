@@ -10,6 +10,7 @@ import { annotateSessions } from '@/lib/bookingSession';
 import { fillRecurringSeries, whenLabel } from '@/lib/recurring';
 import { DOW_LABELS, minuteLabel } from '@/lib/slots';
 import { sendBookingConfirmation, sendRecurringUpdate } from '@/lib/mailer';
+import { familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,10 +68,14 @@ export async function POST(request) {
     await dbConnect();
 
     // The family must exist; the slot must be one of THIS tutor's slots.
-    const family = await User.findById(userId).select('email firstName lastName name role');
+    let family = await User.findById(userId).select('email firstName lastName name role familyId');
+    // A second parent's login books on the family's own account.
+    if (family?.familyId) family = await User.findById(family.familyId).select('email firstName lastName name role familyId');
     if (!family || family.role !== 'family') {
       return Response.json({ error: 'Family not found.' }, { status: 404 });
     }
+    // Every parent on the family hears about it.
+    const recipients = await familyRecipients(family._id);
     const schedule = await TutorSchedule.findById(scheduleId);
     if (!schedule || String(schedule.tutorId) !== String(tutor._id)) {
       return Response.json({ error: 'That time slot is not one of yours.' }, { status: 403 });
@@ -95,7 +100,6 @@ export async function POST(request) {
       return Response.json({ error: res.error }, { status: STATUS_FOR[res.code] || 500 });
     }
     const label = whenLabel(res.start, res.end);
-    const parentName = family.firstName || family.name || '';
     const siteUrl = process.env.SITE_URL || '';
 
     // A session that already happened is a record, not a plan: no series, no email.
@@ -109,10 +113,10 @@ export async function POST(request) {
     if (!wantsRecurring) {
       // Let the family know their tutor scheduled them (best-effort).
       try {
-        if (family.email) {
+        if (recipients.emails.length) {
           await sendBookingConfirmation({
-            to: family.email,
-            parentName,
+            to: recipients.emails,
+            parentName: recipients.greeting,
             studentName: name,
             tutorName: tutor.name || 'your tutor',
             whenLabel: label,
@@ -146,10 +150,10 @@ export async function POST(request) {
     const bookedAll = [{ label }, ...fill.booked];
 
     try {
-      if (family.email) {
+      if (recipients.emails.length) {
         await sendRecurringUpdate({
-          to: family.email,
-          parentName,
+          to: recipients.emails,
+          parentName: recipients.greeting,
           studentName: name,
           tutorName: tutor.name || 'your tutor',
           weeklyLabel,

@@ -5,6 +5,7 @@ import Order from '@/lib/models/Order';
 import Class from '@/lib/models/Class'; // registers the model for populate()
 import { unbilledSeatIds } from '@/lib/invoicing';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf, familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,18 +18,23 @@ export async function GET() {
   await dbConnect();
   void Class;
 
+  // The family's records, whichever parent's login is asking.
+  const familyId = familyIdOf(user);
+  const { emails } = await familyRecipients(familyId);
+  const familyEmails = emails.map((e) => e.toLowerCase());
+
   const [unbilled, enrollments, credits, orders] = await Promise.all([
-    unbilledSeatIds(user._id),
-    Enrollment.find({ userId: user._id }).populate('classId', 'name schedule').sort({ enrolledAt: -1 }).lean(),
+    unbilledSeatIds(familyId),
+    Enrollment.find({ userId: familyId }).populate('classId', 'name schedule').sort({ enrolledAt: -1 }).lean(),
     // Only card purchases are billing events; offline Zelle grants show on the
     // credits page as grants, not as payments we took.
-    SessionCredit.find({ userId: user._id, stripePaymentIntentId: { $ne: null } })
+    SessionCredit.find({ userId: familyId, stripePaymentIntentId: { $ne: null } })
       .sort({ createdAt: -1 })
       .lean(),
     // Shop orders are guest-style: they carry an email, not a userId. Match on
-    // the family's email so their store purchases land in the same history.
-    user.email
-      ? Order.find({ email: user.email.toLowerCase() }).sort({ createdAt: -1 }).limit(50).lean()
+    // the family's emails (any parent's) so store purchases land in the same history.
+    familyEmails.length
+      ? Order.find({ email: { $in: familyEmails } }).sort({ createdAt: -1 }).limit(50).lean()
       : Promise.resolve([]),
   ]);
 

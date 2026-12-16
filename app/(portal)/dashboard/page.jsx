@@ -11,6 +11,7 @@ import SessionCredit from '@/lib/models/SessionCredit';
 import Class from '@/lib/models/Class'; // registers the model for populate()
 import Tutor from '@/lib/models/Tutor'; // registers the model for populate()
 import { getCurrentUser } from '@/lib/auth-helpers';
+import { familyIdOf, familyAccountOf } from '@/lib/family';
 import { annotateSessions } from '@/lib/bookingSession';
 import { unbilledSeatIds } from '@/lib/invoicing';
 
@@ -43,24 +44,27 @@ export default async function OverviewPage() {
   void Tutor;
 
   const now = new Date();
+  // A second parent's login shows the family's records and students.
+  const familyId = familyIdOf(user);
+  const family = await familyAccountOf(user);
 
   const [unbilled, credits, upcomingRaw, enrollments, surveys, reports, feedback] = await Promise.all([
-    unbilledSeatIds(user._id),
-    SessionCredit.find({ userId: user._id, remainingSessions: { $gt: 0 } })
+    unbilledSeatIds(familyId),
+    SessionCredit.find({ userId: familyId, remainingSessions: { $gt: 0 } })
       .populate('tutorId', 'name')
       .lean(),
-    Booking.find({ userId: user._id, status: 'scheduled', startAt: { $gte: now } })
+    Booking.find({ userId: familyId, status: 'scheduled', startAt: { $gte: now } })
       .populate('tutorId', 'name')
       .sort({ startAt: 1 })
       .limit(5)
       .lean(),
-    Enrollment.find({ userId: user._id, paymentStatus: { $ne: 'refunded' } })
+    Enrollment.find({ userId: familyId, paymentStatus: { $ne: 'refunded' } })
       .populate('classId', 'name schedule')
       .sort({ enrolledAt: -1 })
       .lean(),
-    EnrollmentSurvey.find({ userId: user._id }).select('studentName').lean(),
-    Report.find({ userId: user._id }).populate('classId', 'name').sort({ uploadedAt: -1 }).limit(3).lean(),
-    Feedback.find({ userId: user._id }).sort({ createdAt: -1 }).limit(2).lean(),
+    EnrollmentSurvey.find({ userId: familyId }).select('studentName').lean(),
+    Report.find({ userId: familyId }).populate('classId', 'name').sort({ uploadedAt: -1 }).limit(3).lean(),
+    Feedback.find({ userId: familyId }).sort({ createdAt: -1 }).limit(2).lean(),
   ]);
   const upcoming = await annotateSessions(upcomingRaw);
 
@@ -76,7 +80,7 @@ export default async function OverviewPage() {
       return acc;
     }, {}),
   ).sort((a, b) => b.remaining - a.remaining);
-  const students = (user.students || []).filter((s) => s.name);
+  const students = (family.students || []).filter((s) => s.name);
   const submittedFor = new Set(surveys.map((s) => s.studentName));
   const firstName = user.firstName || (user.name || '').split(' ')[0] || 'there';
 

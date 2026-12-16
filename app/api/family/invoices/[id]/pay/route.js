@@ -6,6 +6,7 @@ import { invoiceTotals, isPayable, STRIPE_MIN_CENTS } from '@/lib/invoicing';
 import { ONLINE_METHODS } from '@/lib/pricing';
 import { getStripe } from '@/lib/stripe';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,9 +48,9 @@ export async function POST(request, { params }) {
 
   await dbConnect();
   // Scope by userId as well as id: an invoice id must never be payable, or even
-  // readable, by another family.
+  // readable, by another family. Either parent's login pays the family's bill.
   // A draft has not been billed yet, so to the family it does not exist.
-  const invoice = await Invoice.findOne({ _id: id, userId: user._id, status: { $ne: 'draft' } });
+  const invoice = await Invoice.findOne({ _id: id, userId: familyIdOf(user), status: { $ne: 'draft' } });
   if (!invoice) return Response.json({ error: 'Invoice not found.' }, { status: 404 });
 
   if (invoice.status === 'paid') {

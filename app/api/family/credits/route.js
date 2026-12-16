@@ -6,6 +6,7 @@ import { packsForTutor, findTutorPack, sessionTypesForTutor, quoteFor, ONLINE_ME
 import { sessionTypeLabel } from '@/lib/sessionTypes';
 import { getStripe } from '@/lib/stripe';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function GET() {
 
   await dbConnect();
   const [grants, tutors] = await Promise.all([
-    SessionCredit.find({ userId: user._id }).populate('tutorId', 'name specialty').sort({ createdAt: -1 }).lean(),
+    SessionCredit.find({ userId: familyIdOf(user) }).populate('tutorId', 'name specialty').sort({ createdAt: -1 }).lean(),
     Tutor.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean(),
   ]);
 
@@ -191,7 +192,9 @@ export async function POST(request) {
         : {}),
       metadata: {
         source: 'credits',
-        userId: user._id.toString(),
+        // The webhook grants the credits to this account: the family's, so a
+        // pack either parent buys is the family's to book.
+        userId: String(familyIdOf(user)),
         tutorId: String(tutor._id),
         packId: pack.id,
         sessions: String(pack.sessions),

@@ -1,8 +1,8 @@
 import dbConnect from '@/lib/db';
 import SessionCredit from '@/lib/models/SessionCredit';
-import User from '@/lib/models/User';
 import Tutor from '@/lib/models/Tutor';
 import { sendCreditsExpiring } from '@/lib/mailer';
+import { familyRecipients } from '@/lib/family';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,16 +54,16 @@ export async function GET(request) {
       continue;
     }
 
-    const user = await User.findById(credit.userId).select('email firstName lastName name');
-    if (!user?.email) {
+    const family = await familyRecipients(credit.userId);
+    if (!family.emails.length) {
       result.skipped += 1;
       continue;
     }
 
     try {
       await sendCreditsExpiring({
-        to: user.email,
-        parentName: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.name || 'there',
+        to: family.emails,
+        parentName: family.greeting,
         sessions: credit.remainingSessions,
         tutorName: credit.tutorId?.name || '',
         expiresAt: credit.expiresAt,

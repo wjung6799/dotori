@@ -4,6 +4,7 @@ import Tutor from '@/lib/models/Tutor';
 import User from '@/lib/models/User';
 import Class from '@/lib/models/Class';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 import { sendFeedbackReplyToTutor, FEEDBACK_REPLY_FALLBACK } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
@@ -28,9 +29,10 @@ export async function POST(request, { params }) {
   } catch {
     fb = null;
   }
-  // Only the family the note is addressed to; a 404 for anyone else so ids
-  // can't be probed.
-  if (!fb || String(fb.userId) !== String(user._id)) {
+  // Only the family the note is addressed to (either parent's login); a 404 for
+  // anyone else so ids can't be probed. The reply carries the name of the parent
+  // who wrote it.
+  if (!fb || String(fb.userId) !== String(familyIdOf(user))) {
     return Response.json({ error: 'Feedback not found.' }, { status: 404 });
   }
 

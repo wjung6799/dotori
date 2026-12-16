@@ -3,6 +3,7 @@ import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class'; // registers the Class model for populate()
 import { unbilledSeatIds } from '@/lib/invoicing';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,11 +17,12 @@ export async function GET() {
   try {
     await dbConnect();
     void Class; // ensure model is registered before populate
-    const enrollments = await Enrollment.find({ userId: user._id })
+    const familyId = familyIdOf(user);
+    const enrollments = await Enrollment.find({ userId: familyId })
       // priceOptions name other families' students and prices.
       .populate('classId', '-priceOptions')
       .sort({ enrolledAt: -1 });
-    const unbilled = await unbilledSeatIds(user._id);
+    const unbilled = await unbilledSeatIds(familyId);
     return Response.json({
       enrollments: enrollments.map((e) => {
         const row = e.toObject();

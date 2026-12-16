@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/db';
 import EnrollmentSurvey from '@/lib/models/EnrollmentSurvey';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   await dbConnect();
-  const surveys = await EnrollmentSurvey.find({ userId: user._id })
+  const surveys = await EnrollmentSurvey.find({ userId: familyIdOf(user) })
     .sort({ createdAt: -1 })
     .limit(50);
   return Response.json({ surveys });
@@ -57,8 +58,11 @@ export async function POST(request) {
   }
 
   await dbConnect();
+  // Filed on the family, so the office finds one form per child whichever
+  // parent filled it in.
+  const familyId = familyIdOf(user);
   const doc = await EnrollmentSurvey.findOneAndUpdate(
-    { userId: user._id, studentName: clean.studentName },
+    { userId: familyId, studentName: clean.studentName },
     {
       ...clean,
       homeLanguage,
@@ -73,7 +77,7 @@ export async function POST(request) {
       consentHandbook: true,
       mediaRelease: body.mediaRelease,
       referralOther: (body?.referralOther || '').toString().trim().slice(0, 200),
-      userId: user._id,
+      userId: familyId,
     },
     { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true },
   );

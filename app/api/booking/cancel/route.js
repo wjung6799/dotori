@@ -5,6 +5,7 @@ import SessionCredit from '@/lib/models/SessionCredit';
 import RecurringBooking from '@/lib/models/RecurringBooking';
 import { SITE_TIMEZONE } from '@/lib/slots';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,10 +38,12 @@ export async function POST(request) {
     const { bookingId, recurringId, series } = (await request.json()) || {};
 
     await dbConnect();
+    // Either parent may cancel the family's bookings.
+    const familyId = familyIdOf(user);
 
     // ---- Cancel the whole standing weekly booking. ----
     if (series && recurringId) {
-      const rb = await RecurringBooking.findOne({ _id: recurringId, userId: user._id });
+      const rb = await RecurringBooking.findOne({ _id: recurringId, userId: familyId });
       if (!rb) return Response.json({ error: 'Recurring booking not found.' }, { status: 404 });
 
       rb.status = 'cancelled';
@@ -49,7 +52,7 @@ export async function POST(request) {
       // Cancel future sessions this series created; refund those outside 12h.
       const future = await Booking.find({
         recurringId: rb._id,
-        userId: user._id,
+        userId: familyId,
         status: 'scheduled',
         startAt: { $gt: new Date() },
       });
@@ -74,7 +77,7 @@ export async function POST(request) {
     // ---- Cancel a single session. ----
     if (!bookingId) return Response.json({ error: 'bookingId is required.' }, { status: 400 });
 
-    const booking = await Booking.findOne({ _id: bookingId, userId: user._id });
+    const booking = await Booking.findOne({ _id: bookingId, userId: familyId });
     if (!booking) return Response.json({ error: 'Booking not found.' }, { status: 404 });
     if (booking.status !== 'scheduled') {
       return Response.json({ error: 'This booking can no longer be cancelled.' }, { status: 400 });

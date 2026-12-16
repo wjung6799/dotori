@@ -3,12 +3,12 @@ import dbConnect from '@/lib/db';
 import Booking from '@/lib/models/Booking';
 import SessionCredit from '@/lib/models/SessionCredit';
 import RecurringBooking from '@/lib/models/RecurringBooking';
-import User from '@/lib/models/User';
 import Tutor from '@/lib/models/Tutor';
 import { SITE_TIMEZONE } from '@/lib/slots';
 import { whenLabel } from '@/lib/recurring';
 import { sendBookingCancellation } from '@/lib/mailer';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
+import { familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,11 +49,11 @@ export async function DELETE(request, { params }) {
     // even if mail fails, and the UI tells the admin to reach out manually).
     let emailed = false;
     try {
-      const family = await User.findById(booking.userId).select('email firstName name');
-      if (family?.email) {
+      const family = await familyRecipients(booking.userId);
+      if (family.emails.length) {
         const tutor = await Tutor.findById(booking.tutorId).select('name').catch(() => null);
         await sendBookingCancellation({
-          to: family.email,
+          to: family.emails,
           studentName: booking.studentName,
           tutorName: tutor?.name || 'our team',
           whenLabel: whenLabel(booking.startAt, booking.endAt),

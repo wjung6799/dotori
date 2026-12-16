@@ -5,6 +5,7 @@ import Report from '@/lib/models/Report';
 import Feedback from '@/lib/models/Feedback';
 import Class from '@/lib/models/Class'; // registers the model for populate()
 import { getCurrentUser } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 import LocalTime from '../../LocalTime';
 import FeedbackThread from '../../FeedbackThread';
@@ -50,12 +51,14 @@ export default async function ReportsPage() {
   await dbConnect();
   void Class; // must be registered before .populate('classId', ...)
 
+  // Either parent's login sees the family's reports and feedback.
+  const familyId = familyIdOf(user);
   const [reports, feedback] = await Promise.all([
-    Report.find({ userId: user._id })
+    Report.find({ userId: familyId })
       .populate('classId', 'name')
       .sort({ uploadedAt: -1 })
       .lean(),
-    Feedback.find({ userId: user._id }).populate('classId', 'name').sort({ createdAt: -1 }).limit(200).lean(),
+    Feedback.find({ userId: familyId }).populate('classId', 'name').sort({ createdAt: -1 }).limit(200).lean(),
   ]);
 
   // Notes grouped by child, newest first inside each group. A note without a

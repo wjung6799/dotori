@@ -5,6 +5,7 @@ import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import RegistrationWindow from '@/lib/models/RegistrationWindow';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf, familyAccountOf } from '@/lib/family';
 import { registrationRefusal } from '@/lib/registration';
 import { sendEnrollmentRequestAlert } from '@/lib/mailer';
 
@@ -31,7 +32,7 @@ export async function GET() {
 
   await dbConnect();
   void Class;
-  const requests = await EnrollmentRequest.find({ userId: user._id })
+  const requests = await EnrollmentRequest.find({ userId: familyIdOf(user) })
     .populate('classId', 'name schedule quarter')
     .sort({ createdAt: -1 })
     .limit(50)
@@ -83,17 +84,20 @@ export async function POST(request) {
     return Response.json({ error: 'Pick which student the seat is for.' }, { status: 400 });
   }
 
+  await dbConnect();
+  // The ask is filed on the family, whichever parent's login made it.
+  const family = await familyAccountOf(user);
+  const familyId = family._id;
+
   // Only a child already on the family's profile. A free-typed name would put a
   // student the office has never heard of on an invoice.
-  const student = (user.students || []).find((s) => (s.name || '').trim() === studentName);
+  const student = (family.students || []).find((s) => (s.name || '').trim() === studentName);
   if (!student) {
     return Response.json(
       { error: 'Add this student under My students first, then request the seat.' },
       { status: 400 },
     );
   }
-
-  await dbConnect();
 
   const cls = await Class.findById(classId);
   if (!cls || !cls.active) return Response.json({ error: 'Class not found.' }, { status: 404 });
@@ -106,7 +110,7 @@ export async function POST(request) {
   if (refusal) return Response.json({ error: refusal }, { status: 403 });
 
   const already = await Enrollment.findOne({
-    userId: user._id,
+    userId: familyId,
     classId,
     studentName,
     paymentStatus: { $ne: 'refunded' },
@@ -115,7 +119,7 @@ export async function POST(request) {
     return Response.json({ error: `${studentName} is already in ${cls.name}.` }, { status: 409 });
   }
 
-  const pending = await EnrollmentRequest.findOne({ userId: user._id, classId, studentName, status: 'pending' });
+  const pending = await EnrollmentRequest.findOne({ userId: familyId, classId, studentName, status: 'pending' });
   if (pending) {
     return Response.json(
       { error: `You already asked for a seat for ${studentName} in ${cls.name}. The school will get back to you.` },
@@ -134,7 +138,7 @@ export async function POST(request) {
     );
   }
 
-  const openCount = await EnrollmentRequest.countDocuments({ userId: user._id, status: 'pending' });
+  const openCount = await EnrollmentRequest.countDocuments({ userId: familyId, status: 'pending' });
   if (openCount >= MAX_PENDING) {
     return Response.json(
       { error: 'You have several requests waiting already. Please wait for the school to answer those first.' },
@@ -146,7 +150,7 @@ export async function POST(request) {
     source: 'family',
     tutorId: null,
     tutorName: '',
-    userId: user._id,
+    userId: familyId,
     studentName,
     classId,
     note,
@@ -189,7 +193,7 @@ export async function DELETE(request) {
   await dbConnect();
   const removed = await EnrollmentRequest.findOneAndDelete({
     _id: id,
-    userId: user._id,
+    userId: familyIdOf(user),
     source: 'family',
     status: 'pending',
   });

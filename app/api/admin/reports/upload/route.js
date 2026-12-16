@@ -1,9 +1,9 @@
 import { put } from '@vercel/blob';
 import dbConnect from '@/lib/db';
 import Report from '@/lib/models/Report';
-import User from '@/lib/models/User';
 import { sendReportNotification } from '@/lib/mailer';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
+import { familyRecipients } from '@/lib/family';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,12 +56,12 @@ export async function POST(request) {
 
     // Notify the parent (non-fatal)
     try {
-      const parent = await User.findById(userId).select('email firstName name');
-      if (parent && parent.email) {
+      const family = await familyRecipients(userId);
+      if (family.emails.length) {
         const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
         await sendReportNotification({
-          to: parent.email,
-          parentName: parent.firstName || parent.name || 'there',
+          to: family.emails,
+          parentName: family.greeting,
           studentName,
           title,
           quarter,

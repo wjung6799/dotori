@@ -3,6 +3,7 @@ import Invoice from '@/lib/models/Invoice';
 import { serializeInvoice } from '@/lib/invoicing';
 import { savingsHint, PAYMENT_ADJUSTMENT } from '@/lib/pricing';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,10 +14,11 @@ export async function GET() {
   if (!user) return unauthorized();
 
   await dbConnect();
+  // A second parent's login sees the family's bills.
   // A draft is the office's working copy, so the family never sees one, not even
   // after it was cancelled unsent (only a bill that went out has a due date).
   const invoices = await Invoice.find({
-    userId: user._id,
+    userId: familyIdOf(user),
     status: { $ne: 'draft' },
     $nor: [{ status: 'void', dueAt: null }],
   })

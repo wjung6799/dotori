@@ -12,6 +12,7 @@ import {
   sendRecurringUpdate,
 } from '@/lib/mailer';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
+import { familyIdOf, familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,10 +58,12 @@ export async function POST(request) {
 
     const name = studentName.trim();
     const wantsPrivate = Boolean(isPrivate);
+    // Booked on the family's account (its credits pay), whichever parent clicked.
+    const familyId = familyIdOf(user);
 
     // Book the picked slot using the shared core (capacity, credit, rollback).
     const first = await attemptBooking({
-      userId: user._id,
+      userId: familyId,
       studentName: name,
       schedule,
       dateKey,
@@ -74,6 +77,8 @@ export async function POST(request) {
     // Shared email context.
     const label = whenLabel(start, end);
     const parentName = user.firstName || user.name || '';
+    // Every parent on the family hears about it, not only the one who booked.
+    const family = await familyRecipients(familyId);
     const tutor = await Tutor.findById(schedule.tutorId).select('name userId').catch(() => null);
     const siteUrl = process.env.SITE_URL || '';
 
@@ -85,10 +90,10 @@ export async function POST(request) {
     if (!wantsRecurring) {
       // ---- Single booking: behaviour unchanged. ----
       try {
-        if (user.email) {
+        if (family.emails.length) {
           await sendBookingConfirmation({
-            to: user.email,
-            parentName,
+            to: family.emails,
+            parentName: family.greeting,
             studentName: name,
             tutorName: tutor?.name || 'your tutor',
             whenLabel: label,
@@ -122,7 +127,7 @@ export async function POST(request) {
 
     // ---- Standing weekly booking. ----
     const series = await RecurringBooking.create({
-      userId: user._id,
+      userId: familyId,
       studentName: name,
       tutorId: schedule.tutorId,
       scheduleId: schedule._id,
@@ -143,10 +148,10 @@ export async function POST(request) {
 
     // Family: one recurring heads-up covering everything just booked.
     try {
-      if (user.email) {
+      if (family.emails.length) {
         await sendRecurringUpdate({
-          to: user.email,
-          parentName,
+          to: family.emails,
+          parentName: family.greeting,
           studentName: name,
           tutorName: tutor?.name || 'your tutor',
           weeklyLabel,

@@ -3,13 +3,13 @@ import Enrollment from '@/lib/models/Enrollment';
 import Order from '@/lib/models/Order';
 import SessionCredit from '@/lib/models/SessionCredit';
 import Invoice from '@/lib/models/Invoice';
-import User from '@/lib/models/User';
 import { expiryFor } from '@/lib/pricing';
 import { activateInvoiceCredit } from '@/lib/invoicing';
 import { getStripe } from '@/lib/stripe';
 import { sendCreditPurchaseFailed, sendInvoicePaymentFailed, sendOrderConfirmation } from '@/lib/mailer';
 import { createPrintfulOrder } from '@/lib/printful';
 import { createLuluJob } from '@/lib/luluClient';
+import { familyRecipients } from '@/lib/family';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -101,12 +101,12 @@ export async function POST(request) {
         // sessions and a silent vanish is indistinguishable from theft.
         await dbConnect();
         await SessionCredit.deleteOne({ stripePaymentIntentId: pi.id, pending: true });
-        const user = await User.findById(pi.metadata.userId).select('email firstName name').catch(() => null);
-        if (user?.email) {
+        const family = await familyRecipients(pi.metadata.userId).catch(() => null);
+        if (family?.emails.length) {
           try {
             await sendCreditPurchaseFailed({
-              to: user.email,
-              parentName: user.firstName || user.name || 'there',
+              to: family.emails,
+              parentName: family.greeting,
               packName: pi.metadata.packName || 'your session package',
               amountCents: pi.amount,
               reason: pi.last_payment_error?.message || '',
@@ -131,12 +131,12 @@ export async function POST(request) {
           // transfer bounces days later with nobody watching. Only the latter
           // needs chasing by email.
           if (pi.metadata.method === 'ach') {
-            const user = await User.findById(inv.userId).select('email firstName name').catch(() => null);
-            if (user?.email) {
+            const family = await familyRecipients(inv.userId).catch(() => null);
+            if (family?.emails.length) {
               try {
                 await sendInvoicePaymentFailed({
-                  to: user.email,
-                  parentName: user.firstName || user.name || 'there',
+                  to: family.emails,
+                  parentName: family.greeting,
                   invoiceNumber: inv.number,
                   amountCents: pi.amount,
                   reason: message,
