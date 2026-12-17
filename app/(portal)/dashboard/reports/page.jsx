@@ -6,6 +6,7 @@ import Feedback from '@/lib/models/Feedback';
 import Class from '@/lib/models/Class'; // registers the model for populate()
 import { getCurrentUser } from '@/lib/auth-helpers';
 import { familyIdOf } from '@/lib/family';
+import { termLabel, termOrder } from '@/lib/terms';
 
 import LocalTime from '../../LocalTime';
 import FeedbackThread from '../../FeedbackThread';
@@ -18,16 +19,6 @@ export const metadata = {
   title: 'Reports & feedback',
   robots: { index: false, follow: false },
 };
-
-
-// Unknown quarters fall through to the raw value rather than an empty cell —
-// admins type these by hand, so a new term should still be readable here.
-function quarterLabel(q) {
-    // Derived, not hand-listed, so a new term never shows a parent its raw slug.
-  const [season, year] = String(q).split('-');
-  if (!year) return q || '—';
-  return season.charAt(0).toUpperCase() + season.slice(1) + ' ' + year;
-}
 
 // "2026-09-24" → "Sep 24". A lesson date is a plain calendar day, so it is
 // built in UTC from its parts rather than shifted through a timezone.
@@ -60,6 +51,16 @@ export default async function ReportsPage() {
       .lean(),
     Feedback.find({ userId: familyId }).populate('classId', 'name').sort({ createdAt: -1 }).limit(200).lean(),
   ]);
+
+  // Newest term first, then by child, so a term's report cards sit together.
+  // Upload order alone interleaves them: past terms were uploaded in one batch
+  // per child, so two children read Spring, Winter, Fall, Spring, Winter, Fall.
+  // The sort is stable, so ties keep the newest upload first.
+  reports.sort(
+    (a, b) =>
+      termOrder(b.quarter) - termOrder(a.quarter) ||
+      String(a.studentName || '').localeCompare(String(b.studentName || '')),
+  );
 
   // Notes grouped by child, newest first inside each group. A note without a
   // student name goes under the family's own heading so nothing is hidden.
@@ -125,7 +126,7 @@ export default async function ReportsPage() {
                           <div className="muted small">{r.classId.name}</div>
                         ) : null}
                       </td>
-                      <td className="nowrap">{quarterLabel(r.quarter)}</td>
+                      <td className="nowrap">{termLabel(r.quarter) || '—'}</td>
                       <td className="nowrap">
                         {uploaded ? <LocalTime iso={uploaded} format="date" /> : '—'}
                       </td>

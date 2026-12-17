@@ -10,6 +10,12 @@ export const dynamic = 'force-dynamic';
 
 // POST /api/admin/reports/upload: multipart form with a `pdf` file + fields.
 // Stores the PDF in Vercel Blob (was multer/disk under Express).
+//
+// Emailing the family on upload is switched off (the owner's call, 2026-12):
+// the report shows in the family's portal straight away and the office tells
+// parents itself. Set this to true to mail them again, one message per upload.
+const EMAIL_FAMILY_ON_UPLOAD = false;
+
 export async function POST(request) {
   if (!(await getAdminUser())) return forbidden();
 
@@ -54,22 +60,24 @@ export async function POST(request) {
       pdfPath: blob.url,
     });
 
-    // Notify the parent (non-fatal)
-    try {
-      const family = await familyRecipients(userId);
-      if (family.emails.length) {
-        const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
-        await sendReportNotification({
-          to: family.emails,
-          parentName: family.greeting,
-          studentName,
-          title,
-          quarter,
-          siteUrl,
-        });
+    // Notify the parent (non-fatal), when switched on above.
+    if (EMAIL_FAMILY_ON_UPLOAD) {
+      try {
+        const family = await familyRecipients(userId);
+        if (family.emails.length) {
+          const siteUrl = process.env.SITE_URL || 'http://localhost:3000';
+          await sendReportNotification({
+            to: family.emails,
+            parentName: family.greeting,
+            studentName,
+            title,
+            quarter,
+            siteUrl,
+          });
+        }
+      } catch (mailErr) {
+        console.error('Report email notification failed:', mailErr.message);
       }
-    } catch (mailErr) {
-      console.error('Report email notification failed:', mailErr.message);
     }
 
     return Response.json({ ok: true, report });

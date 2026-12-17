@@ -3,14 +3,13 @@
 import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { LITERACY_SLOTS } from '@/lib/literacySlots';
+import { termLabel, termOf, termOptions } from '@/lib/terms';
 import SurveyDetails from './SurveyDetails';
 
-const quarterLabel = {
-  'fall-2025': 'Fall 2025',
-  'winter-2026': 'Winter 2026',
-  'spring-2026': 'Spring 2026',
-  'summer-2026': 'Summer 2026',
-};
+// Every term select on this page reads this one list, worked out from today, so
+// a new term shows up on its own. The hand-typed lists it replaced ran out at
+// different terms (report cards stopped at Summer 2026).
+const TERMS = termOptions();
 
 const pageCss = `
     .tab-btn {
@@ -96,7 +95,7 @@ export default function AdminPage() {
   const [classForm, setClassForm] = useState({
     name: '',
     category: 'reading',
-    quarter: 'fall-2025',
+    quarter: termOf(),
     price: '',
     capacity: '20',
     schedule: '',
@@ -120,7 +119,7 @@ export default function AdminPage() {
   const [reports, setReports] = useState(null);
   const [rptFamily, setRptFamily] = useState('');
   const [rptStudent, setRptStudent] = useState('');
-  const [rptQuarter, setRptQuarter] = useState('fall-2025');
+  const [rptQuarter, setRptQuarter] = useState(termOf);
   const [rptTitle, setRptTitle] = useState('');
   const [reportFormMsg, setReportFormMsg] = useState(null);
   const rptFileRef = useRef(null);
@@ -380,7 +379,7 @@ export default function AdminPage() {
       setClassForm({
         name: '',
         category: 'reading',
-        quarter: 'fall-2025',
+        quarter: termOf(),
         price: '',
         capacity: '20',
         schedule: '',
@@ -460,11 +459,14 @@ export default function AdminPage() {
     const res = await fetch('/api/admin/reports/upload', { method: 'POST', body: formData });
     const data = await res.json();
     if (res.ok) {
-      setReportFormMsg({ type: 'success', text: 'Report uploaded successfully!' });
+      setReportFormMsg({
+        type: 'success',
+        text: 'Uploaded. The family can see it in their portal now. No email was sent.',
+      });
       // reset form
       setRptFamily('');
       setRptStudent('');
-      setRptQuarter('fall-2025');
+      setRptQuarter(termOf());
       setRptTitle('');
       if (rptFileRef.current) rptFileRef.current.value = '';
       loadReports();
@@ -890,11 +892,9 @@ export default function AdminPage() {
                 }}
               >
                 <option value="">All Quarters</option>
-                <option value="fall-2025">Fall 2025</option>
-                <option value="winter-2026">Winter 2026</option>
-                <option value="spring-2026">Spring 2026</option>
-                <option value="summer-2026">Summer 2026</option>
-                <option value="fall-2026">Fall 2026</option>
+                {TERMS.map((q) => (
+                  <option key={q} value={q}>{termLabel(q)}</option>
+                ))}
               </select>
               <select
                 value={enrollStatus}
@@ -959,7 +959,7 @@ export default function AdminPage() {
                               {c.schedule || ''}
                             </span>
                           </td>
-                          <td>{quarterLabel[e.quarter] || e.quarter}</td>
+                          <td>{termLabel(e.quarter)}</td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                               <span style={{ color: '#aaa', fontSize: '0.85rem' }}>$</span>
@@ -1152,11 +1152,9 @@ export default function AdminPage() {
                     value={classForm.quarter}
                     onChange={(e) => setClassForm({ ...classForm, quarter: e.target.value })}
                   >
-                    <option value="fall-2025">Fall 2025</option>
-                    <option value="winter-2026">Winter 2026</option>
-                    <option value="spring-2026">Spring 2026</option>
-                    <option value="summer-2026">Summer 2026</option>
-                    <option value="fall-2026">Fall 2026</option>
+                    {TERMS.map((q) => (
+                      <option key={q} value={q}>{termLabel(q)}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -1264,7 +1262,7 @@ export default function AdminPage() {
                           </span>
                         </td>
                         <td>{c.category}</td>
-                        <td>{quarterLabel[c.quarter] || c.quarter}</td>
+                        <td>{termLabel(c.quarter)}</td>
                         <td>{c.schedule || '–'}</td>
                         <td>${c.price}</td>
                         <td>
@@ -1412,10 +1410,9 @@ export default function AdminPage() {
                       value={rptQuarter}
                       onChange={(e) => setRptQuarter(e.target.value)}
                     >
-                      <option value="fall-2025">Fall 2025</option>
-                      <option value="winter-2026">Winter 2026</option>
-                      <option value="spring-2026">Spring 2026</option>
-                      <option value="summer-2026">Summer 2026</option>
+                      {TERMS.map((q) => (
+                        <option key={q} value={q}>{termLabel(q)}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
@@ -1423,7 +1420,7 @@ export default function AdminPage() {
                     <input
                       type="text"
                       className="finput"
-                      placeholder="e.g. Fall 2025 Progress Report"
+                      placeholder={`e.g. ${termLabel(rptQuarter)} Progress Report`}
                       value={rptTitle}
                       onChange={(e) => setRptTitle(e.target.value)}
                     />
@@ -1494,7 +1491,7 @@ export default function AdminPage() {
                             {u.firstName || ''} {u.lastName || ''}
                           </td>
                           <td>{r.studentName}</td>
-                          <td>{quarterLabel[r.quarter] || r.quarter}</td>
+                          <td>{termLabel(r.quarter)}</td>
                           <td>{r.classId ? r.classId.name : '–'}</td>
                           <td style={{ fontSize: '0.82rem' }}>
                             {new Date(r.uploadedAt).toLocaleDateString()}

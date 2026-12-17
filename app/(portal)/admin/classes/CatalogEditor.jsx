@@ -12,16 +12,10 @@ import { TIMETABLE_DAYS, DAY_SHORT, MAX_SLOTS, describeSlots } from '@/lib/timet
 const FEES_ON = PAYMENT_ADJUSTMENT.mode === 'convenience_fee';
 import ClassRoster from './ClassRoster';
 
-const QUARTERS = [
-  ['fall-2025', 'Fall 2025'],
-  ['winter-2026', 'Winter 2026'],
-  ['spring-2026', 'Spring 2026'],
-  ['summer-2026', 'Summer 2026'],
-  ['fall-2026', 'Fall 2026'],
-  ['winter-2027', 'Winter 2027'],
-  ['spring-2027', 'Spring 2027'],
-  ['summer-2027', 'Summer 2027'],
-];
+import { termLabel, termOptions } from '@/lib/terms';
+
+// Worked out from today (through a year ahead), so the list never runs out.
+const QUARTERS = termOptions().map((q) => [q, termLabel(q)]);
 
 const CATEGORIES = [
   ['reading', 'Reading'],
@@ -32,7 +26,7 @@ const CATEGORIES = [
   ['summer', 'Summer Camp'],
 ];
 
-const quarterLabel = (q) => QUARTERS.find(([k]) => k === q)?.[1] || q;
+const quarterLabel = termLabel;
 const categoryLabel = (c) => CATEGORIES.find(([k]) => k === c)?.[1] || c;
 
 const money = (n) =>
