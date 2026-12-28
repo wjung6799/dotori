@@ -5,11 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // Home-page announcement. For the next one, change these constants: a new key
 // (so families who closed this one still see the next), the text, and the date
 // it stops showing. The text is the owner's, word for word.
-const ANNOUNCEMENT_KEY = 'dotori-announce-winter-2027';
-// First day it no longer shows (YYYY-MM-DD, the visitor's own date). The quarter
-// has started by then, so the news is stale.
-const ANNOUNCEMENT_ENDS = '2027-01-04';
-const ANNOUNCEMENT_TITLE = 'Winter Quarter Registration Opens Friday, December 11!';
+const ANNOUNCEMENT_KEY = 'dotori-announce-winter-2027-closes';
+// First day it no longer shows (YYYY-MM-DD, the visitor's own date). The
+// deadline in the title has passed by then, so the news is stale.
+const ANNOUNCEMENT_ENDS = '2027-01-03';
+const ANNOUNCEMENT_TITLE = 'Winter Quarter Registration Closes Saturday, January 2!';
 const ANNOUNCEMENT_BODY = [
   'Our Winter Quarter begins Monday, January 4, 2027. This quarter brings new classes, new teachers, and more time slots across all levels.',
   'Spots are limited and classes fill quickly, so be sure to register early!',
