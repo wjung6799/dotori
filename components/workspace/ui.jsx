@@ -148,12 +148,25 @@ export function Menu({ label, items, children, className = 'icon-btn', title }) 
 /** A window over the page. The browser keeps the focus inside and closes it on Escape. */
 export function Dialog({ open, onClose, title, children, size = 'md', footer }) {
   const ref = useRef(null);
+  const from = useRef(null);
   const id = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (!open || !dialog) return undefined;
+    if (!dialog.open) {
+      from.current = document.activeElement;
+      dialog.showModal();
+      // Where there is something to type in, that is what it was opened for.
+      dialog
+        .querySelector('.ws-dialog-body :is(textarea, input:not([type="checkbox"], [type="radio"]))')
+        ?.focus();
+    }
+    // The browser leads the focus back when a dialog is closed, but not when it is taken away.
+    return () =>
+      queueMicrotask(() => {
+        if (!dialog.isConnected && document.activeElement === document.body)
+          from.current?.focus({ preventScroll: true });
+      });
   }, [open]);
   if (!open) return null;
   return (
@@ -184,6 +197,20 @@ export function Dialog({ open, onClose, title, children, size = 'md', footer }) 
       </div>
     </dialog>
   );
+}
+
+/**
+ * For what cannot be undone: the first press asks, a second one within a few seconds does it. It does
+ * not end when the button loses the focus, because buttons would then move away under a click.
+ */
+export function useSure() {
+  const [sure, setSure] = useState(null);
+  useEffect(() => {
+    if (sure === null) return undefined;
+    const timer = setTimeout(() => setSure(null), 6_000);
+    return () => clearTimeout(timer);
+  }, [sure]);
+  return [sure, setSure];
 }
 
 const TOAST = 'workspace:toast';

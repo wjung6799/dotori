@@ -1,0 +1,373 @@
+/* A dashboard: numbers, charts and lists. Boxes, tiles, tables and labels are the
+   console's own (.card, .stat, table.data, .pill) from app/(portal)/portal.css. */
+
+.dash { min-width: 0; }
+.dash-name { display: inline-block; margin-bottom: 0.7rem; color: var(--brown-dark); font-size: 1.1rem; font-weight: 800; }
+
+.dash-parts,
+.dash-section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+.dash-parts { transition: opacity 0.15s; }
+.dash-parts.busy { opacity: 0.55; }
+
+.dash-grid { display: grid; gap: 1rem; min-width: 0; }
+
+.dash-grid > *,
+.dash-parts > *,
+.dash-section > * { min-width: 0; margin: 0; }
+
+.dash-section { margin-top: 0.6rem !important; }
+.dash-section > h2 { font-size: 1.12rem; font-weight: 800; }
+.dash-section > p { margin-top: -0.75rem; color: var(--ink-2); font-size: 0.88rem; }
+
+.dash p.dash-text { max-width: 72ch; margin: 0; white-space: pre-line; }
+.dash p.dash-text.quiet { color: var(--ink-2); font-size: 0.88rem; }
+
+/* Filters ---------------------------------------------------------------- */
+
+.dash-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    margin-bottom: 0.9rem;
+}
+
+/* Without filters, the time moves up beside what is above. */
+.dash-top:not(:has(.dash-filters)) { margin: -0.9rem 0 0.35rem; }
+
+.dash-top .when {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    min-height: 36px;
+    margin-left: auto;
+    color: var(--ink-2);
+    font-size: 0.8rem;
+}
+
+.dash-filters,
+.dash-filters .period { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0.6rem; }
+
+.dash-filters label { display: block; }
+
+.dash-filters label > span {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--ink-2);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.dash-filters .input { width: auto; min-width: 9.5rem; max-width: 100%; height: 36px; padding: 0 0.6rem; font-size: 0.88rem; }
+.dash-filters label.tick { display: flex; align-items: center; gap: 0.4rem; min-height: 36px; font-size: 0.9rem; cursor: pointer; }
+.dash-filters > .linkish { min-height: 36px; font-size: 0.85rem; }
+
+/* Boxes ------------------------------------------------------------------ */
+
+.dash-card { display: flex; flex-direction: column; container-type: inline-size; padding: 1.05rem 1.2rem 1.15rem; }
+.dash-card h3 { font-size: 0.98rem; font-weight: 700; }
+
+.dash-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+}
+
+.dash-head > div { min-width: 0; }
+.dash-head p { margin: 0.12rem 0 0; color: var(--ink-2); font-size: 0.82rem; }
+.dash-head .icon-btn { margin: -2px -4px 0 0; }
+.dash p.dash-empty { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
+.dash h3 + p.dash-empty { margin-top: 0.4rem; }
+p.dash-more { display: flex; gap: 0.9rem; margin: 0.6rem 0 0; font-size: 0.84rem; }
+.dash p.dash-more { margin-top: 0.6rem; font-size: 0.84rem; }
+
+/* Numbers ---------------------------------------------------------------- */
+
+.dash-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+
+.dash-tile .label { color: var(--ink-2); }
+.dash-tile .hint { color: var(--ink-2); }
+.dash-tile .value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }
+.dash-tile .value small { color: var(--ink-2); font-size: 0.88rem; font-weight: 600; }
+.dash-tile .change { font-weight: 700; }
+.dash-tile .change.good { color: var(--ok); }
+.dash-tile .change.bad { color: var(--err); }
+
+button.dash-tile { cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+button.dash-tile:hover { border-color: #d5c8b6; background: var(--surface-2); }
+
+.dash-progress { height: 8px; margin-top: 0.5rem; border-radius: 4px; background: #f1e6d3; overflow: hidden; }
+.dash-progress > span { display: block; height: 100%; border-radius: 4px; background: #a8741a; }
+
+/* Tables ----------------------------------------------------------------- */
+
+/* The text of the outer columns lines up with the title above. */
+.dash-card .table-wrap { margin-inline: -0.35rem; }
+
+/* A shadow at an edge says that the table goes on there. The first two layers move along with the
+   table, and cover the shadow of an edge that has been reached. */
+.dash-scroll {
+    background:
+        linear-gradient(90deg, var(--surface) 40%, transparent) left / 2rem 100% no-repeat local,
+        linear-gradient(-90deg, var(--surface) 40%, transparent) right / 2rem 100% no-repeat local,
+        linear-gradient(90deg, rgba(74, 60, 40, 0.2), transparent) left / 0.6rem 100% no-repeat,
+        linear-gradient(-90deg, rgba(74, 60, 40, 0.2), transparent) right / 0.6rem 100% no-repeat;
+}
+
+table.data.dash-table { min-width: 0; }
+table.data.dash-table th { color: var(--ink-2); }
+
+.dash-table th button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.dash-table th button:hover { color: var(--brown-dark); }
+.dash-table th.num { text-align: right; }
+table.data.dash-table td { max-width: 24rem; padding-block: 0.55rem; }
+.dash-table td.long { min-width: 11rem; overflow-wrap: anywhere; }
+table.data.dash-table td:first-child { color: var(--ink); }
+table.data.dash-table :is(th, td):first-child { padding-left: 0.35rem; }
+table.data.dash-table :is(th, td):last-child { padding-right: 0.35rem; }
+.dash-table tr.opens { cursor: pointer; }
+.dash-table tr.opens:hover td { background: var(--surface-2); }
+.dash-none { color: var(--ink-3); }
+
+.dash-row-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+.dash-records dl { margin: 0; }
+
+.dash-records dl > div {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.dash-records dt { color: var(--ink-2); font-size: 0.86rem; }
+.dash-records dd { margin: 0; overflow-wrap: anywhere; }
+.dash-records > p:first-child { margin-top: 0; }
+.dash-records > p:last-child { margin-bottom: 0; }
+
+/* What happens on which day ---------------------------------------------- */
+
+.dash-agenda,
+.dash-agenda ul,
+.dash-shares,
+.dash-legend { list-style: none; margin: 0; padding: 0; }
+
+.dash-agenda > li { display: flex; gap: 0.7rem; padding: 0.4rem 0; }
+.dash-agenda > li + li { border-top: 1px solid var(--line-soft); }
+.dash-agenda .day { width: 6.2rem; flex: none; padding-top: 0.28rem; color: var(--ink-2); font-size: 0.82rem; }
+.dash-agenda .day .today { color: var(--accent-ink); font-weight: 700; }
+.dash-agenda .day small { display: block; font-size: 0.78rem; font-weight: 400; }
+.dash-agenda ul { flex: 1; min-width: 0; }
+
+.dash-agenda ul li > *,
+.dash-shares li > * {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.26rem 0.4rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+}
+
+.dash-agenda button,
+.dash-shares button { cursor: pointer; }
+.dash-agenda button:hover,
+.dash-shares button:hover { background: var(--surface-2); }
+.dash-agenda .time { width: 4.6rem; flex: none; color: var(--ink-2); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.dash-agenda .name { flex: 1; min-width: 6rem; overflow-wrap: anywhere; }
+.dash-agenda .detail { max-width: 45%; color: var(--ink-2); font-size: 0.84rem; text-align: right; }
+.dash-agenda i { width: 8px; height: 8px; flex: none; align-self: center; border-radius: 50%; }
+
+/* Charts ----------------------------------------------------------------- */
+
+.dash-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.7rem; color: var(--ink-2); font-size: 0.8rem; }
+.dash-legend li { display: flex; align-items: center; gap: 0.4rem; }
+.dash-legend i { width: 9px; height: 9px; flex: none; border-radius: 2px; }
+
+.dash-plot { position: relative; min-width: 0; }
+.dash-plot svg { display: block; overflow: visible; user-select: none; }
+.dash-plot svg.lines { touch-action: pan-y; }
+.dash-plot svg.opens { cursor: pointer; }
+.dash-plot svg text { fill: var(--ink-2); font-size: 11px; }
+.dash-plot svg text.num { font-variant-numeric: tabular-nums; }
+.dash-plot svg text.value { fill: var(--ink); pointer-events: none; }
+.dash-plot svg .rule { stroke: var(--line-soft); shape-rendering: crispEdges; }
+.dash-plot svg .base { stroke: #d6cbbb; shape-rendering: crispEdges; }
+.dash-plot svg .cross { stroke: var(--ink-3); shape-rendering: crispEdges; }
+.dash-plot svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dash-plot svg .dot { stroke: var(--surface); stroke-width: 2; }
+.dash-plot svg .quiet { opacity: 0.45; }
+.dash-plot svg .band { fill: transparent; stroke-width: 2; }
+.dash-plot svg .band.on { fill: var(--line-soft); fill-opacity: 0.6; }
+.dash-plot svg g[data-place] { outline: none; }
+.dash-plot svg g[data-place]:focus-visible > .band { stroke: var(--brown-mid); }
+.dash-plot svg .target { pointer-events: none; }
+.dash-plot svg .target line { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.dash-plot svg .target text { stroke: var(--surface); stroke-width: 3; paint-order: stroke; }
+.dash-plot svg .target tspan { fill: var(--ink); font-weight: 700; }
+
+.dash-tip {
+    position: absolute;
+    z-index: 5;
+    width: max-content;
+    max-width: 230px;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: 0 6px 20px rgba(74, 60, 40, 0.16);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    pointer-events: none;
+}
+
+.dash-tip p { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.dash-tip p.quiet { opacity: 0.6; }
+.dash-tip p.where,
+.dash-tip p span { color: var(--ink-2); }
+.dash-tip p.sum { margin-top: 0.2rem; padding-top: 0.2rem; border-top: 1px solid var(--line-soft); }
+.dash-tip i { width: 10px; height: 3px; flex: none; border-radius: 2px; }
+
+.dash-bar {
+    display: grid;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-height: 30px;
+    padding: 0.2rem 0.3rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+}
+
+button.dash-bar { cursor: pointer; }
+button.dash-bar:hover { background: var(--surface-2); }
+.dash-bar .name { overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.dash-bar .value { text-align: right; font-variant-numeric: tabular-nums; }
+.dash-bar .track { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dash-bar .bar { height: 15px; border-radius: 0 4px 4px 0; }
+.dash-bar .bar.below { border-radius: 4px 0 0 4px; }
+.dash-bar .bar.thin { height: 9px; }
+.dash-bar .pile { display: flex; gap: 2px; height: 15px; }
+.dash-bar .pile > span { flex-basis: 0; }
+.dash-bar .pile > span:last-child { border-radius: 0 4px 4px 0; }
+.dash-bar .goal { position: absolute; inset-block: -8px; border-left: 1.5px dashed var(--ink-2); }
+.dash p.dash-goal { margin: 0.35rem 0 0; color: var(--ink-2); font-size: 0.8rem; }
+.dash-goal i { display: inline-block; width: 16px; margin-right: 0.4rem; border-top: 1.5px dashed var(--ink-2); vertical-align: middle; }
+.dash-goal b { color: var(--ink); }
+
+.dash-share { display: flex; gap: 2px; height: 16px; }
+.dash-share > span { flex-basis: 0; min-width: 2px; transition: opacity 0.12s; }
+.dash-share > span:first-child { border-radius: 4px 0 0 4px; }
+.dash-share > span:last-child { border-radius: 0 4px 4px 0; }
+.dash-share > span:only-child { border-radius: 4px; }
+.dash-share > span.quiet { opacity: 0.4; }
+.dash-share > span.opens { cursor: pointer; }
+.dash-shares { margin: 0.55rem -0.4rem 0; }
+.dash-shares i { width: 9px; height: 9px; flex: none; align-self: center; border-radius: 2px; }
+.dash-shares .name { flex: 1; min-width: 0; }
+.dash-shares .value { font-variant-numeric: tabular-nums; }
+.dash-shares .share { width: 2.9rem; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* What a draft changes ---------------------------------------------------- */
+
+.dash [data-mark] { position: relative; outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.dash [data-mark]::after {
+    content: 'Changed';
+    position: absolute;
+    z-index: 2;
+    top: -0.7rem;
+    right: 0.6rem;
+    padding: 0.02rem 0.45rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--brown-dark);
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.dash [data-mark='added']::after { content: 'New'; }
+
+/* Waiting ----------------------------------------------------------------- */
+
+.dash-waiting > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+
+.dash-waiting i {
+    display: block;
+    height: 92px;
+    border-radius: var(--radius);
+    background: var(--line-soft);
+    animation: dash-wait 1.4s ease-in-out infinite alternate;
+}
+
+.dash-waiting i.tall { height: 240px; }
+@keyframes dash-wait { to { opacity: 0.45; } }
+.dash-gone { margin: 0; background: var(--surface-2); color: var(--ink-2); }
+.dash-failed { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+/* In a narrow box, on a phone or inside a note, the day stands above what happens on it. */
+@container (max-width: 440px) {
+    .dash-agenda > li { flex-direction: column; gap: 0; }
+    .dash-agenda .day { width: auto; }
+    .dash-agenda .day small { display: inline; margin-left: 0.4rem; }
+    .dash-agenda ul { width: 100%; }
+    .dash-agenda .time { width: 4.2rem; }
+}
+
+@media (max-width: 900px) {
+    .dash-card { padding: 0.95rem 1rem 1rem; }
+}
+
+@media (pointer: coarse) {
+    .dash-bar { min-height: 38px; }
+    .dash-agenda ul li > *,
+    .dash-shares li > * { padding-block: 0.5rem; }
+    .dash-filters .input { height: 42px; font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dash-waiting i { animation: none; }
+}

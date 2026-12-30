@@ -1,13 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import LiveDashboard from '@/components/workspace/dashboard/LiveDashboard';
 
-// Filled in with the dashboards themselves.
+/** A dashboard inside a note, with the numbers of this moment and its own filters. */
 export default function DashboardBlock({ dashboardId }) {
   return (
-    <Link href={`/admin/dashboards/${dashboardId}`} contentEditable={false} className="note-link">
-      <span className="ico">📊</span>
-      <span className="name">Dashboard</span>
-    </Link>
+    <div contentEditable={false} className="note-dashboard">
+      <LiveDashboard id={dashboardId} named />
+    </div>
   );
 }

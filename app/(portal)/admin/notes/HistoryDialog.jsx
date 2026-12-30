@@ -97,8 +97,6 @@ function History({ note, start, onClose, onRestored }) {
   );
 }
 
-const count = (n, word) => `${n} ${word}`;
-
 function Preview({ noteId, versionId }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState('');
@@ -123,17 +121,19 @@ function Preview({ noteId, versionId }) {
   if (failed) return <p className="notice err">{failed}</p>;
   if (!data) return <p className="muted">Loading…</p>;
   const { changes } = data;
-  const said = changes && [
-    changes.added.length && count(changes.added.length, 'added'),
-    changes.changed.length && count(changes.changed.length, 'changed'),
-    changes.removed && count(changes.removed, 'removed'),
-  ];
+  const said = Object.entries({
+    added: changes?.added.length,
+    changed: changes?.changed.length,
+    removed: changes?.removed,
+  })
+    .filter(([, n]) => n)
+    .map(([what, n], i) => `${n} ${i ? '' : n === 1 ? 'line ' : 'lines '}${what}`);
   return (
     <div className="note-version-body">
       {changes ? (
         <p className="note-changes">
-          {said.some(Boolean)
-            ? `Compared with the version before: ${said.filter(Boolean).join(', ')}.`
+          {said.length
+            ? `Compared with the version before: ${said.join(', ')}.`
             : 'The text is the same as in the version before.'}
         </p>
       ) : null}

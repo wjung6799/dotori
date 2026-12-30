@@ -71,6 +71,7 @@ export const Table = icon(
     <path d="M3.5 10h17M9.5 10v9" />
   </>,
 );
+export const Chart = icon(<path d="M4 19.5h16M7 16v-5M12 16V6M17 16V8.5" />);
 export const Gauge = icon(
   <path d="M4 18.5a8.5 8.5 0 1 1 16 0M12 14.5 15.5 10M12 6.5V8M5.8 13H7.3M16.7 13h1.5" />,
 );

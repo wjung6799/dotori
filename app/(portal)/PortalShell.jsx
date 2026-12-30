@@ -56,6 +56,7 @@ const ADMIN_NAV = [
     section: 'Workspace',
     links: [
       { href: '/admin/notes', label: 'Notes', icon: '📒' },
+      { href: '/admin/dashboards', label: 'Dashboards', icon: '📊' },
       { href: '/admin/connections', label: 'AI connections', icon: '🔌' },
     ],
   },

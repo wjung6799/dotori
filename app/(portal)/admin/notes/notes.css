@@ -404,7 +404,15 @@ body .bn-root {
     --bn-focus-ring-color: var(--brown-mid);
     --bn-accent-color: var(--accent-ink);
     --bn-shadow-default: 0 8px 28px rgba(74, 60, 40, 0.16);
+    --bn-suggestion-menu-icon-color: var(--ink-2);
 }
+
+body .bn-root :is(button, input) { font-family: inherit; }
+
+/* What "/" offers. The editor draws these small, for lists of dozens. */
+body .bn-suggestion-menu-item-small .bn-mt-suggestion-menu-item-title { font-size: 0.88rem; }
+body .bn-suggestion-menu-item-small .bn-mt-suggestion-menu-item-section[data-position='left'] svg { width: 16px; height: 16px; }
+body .bn-suggestion-menu-label { font-size: 0.78rem; font-weight: 700; }
 
 .note-editor .bn-default-styles,
 .note-editor .bn-editor { font-family: inherit; font-feature-settings: normal; }
@@ -452,15 +460,27 @@ body .bn-root {
 .note-editor .bn-block-content[data-content-type='noteLink'],
 .note-editor .bn-block-content[data-content-type='dashboard'] { width: 100%; padding-block: 2px; }
 
-.note-editor td, .note-editor th { font-size: 0.94rem; }
+.note-editor [data-content-type='table'] :is(td, th) { font-size: 0.94rem; }
 
 /* What somebody else, or an AI, just changed lights up once. */
 .note-editor .just-changed { border-radius: 6px; animation: just-changed 2.4s ease-out; }
 @keyframes just-changed { from { background: #fbe3d2; } }
 
 /* In the history, blocks this version added or changed. */
-.note-editor [data-mark='added'] > .bn-block { box-shadow: -11px 0 0 -8px var(--ok); }
-.note-editor [data-mark='changed'] > .bn-block { box-shadow: -11px 0 0 -8px var(--accent); }
+.note-editor :is([data-mark='added'], [data-mark='changed']) > .bn-block { position: relative; }
+
+.note-editor :is([data-mark='added'], [data-mark='changed']) > .bn-block::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: -11px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--ok);
+}
+
+.note-editor [data-mark='changed'] > .bn-block::before { background: var(--accent); }
 
 .note-link {
     display: inline-flex;
@@ -477,6 +497,9 @@ body .bn-root {
 a.note-link:hover { background: var(--line-soft); text-decoration: none; }
 .note-link .name { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .note-link.gone { color: var(--ink-2); font-size: 0.9rem; }
+
+/* The editor's own line height and spacing stop where a dashboard begins. */
+.note-dashboard { width: 100%; min-width: 0; padding-block: 0.5rem 0.9rem; font-size: 0.95rem; line-height: 1.5; cursor: default; }
 
 /* History and trash -------------------------------------------------------- */
 

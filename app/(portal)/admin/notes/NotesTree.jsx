@@ -121,6 +121,7 @@ function NoteName({ note, openId, ...props }) {
   return (
     <Link
       href={`/admin/notes/${note.id}`}
+      prefetch={false} // or opening the console would ask the server for every note in the list
       className="note-name"
       aria-current={note.id === openId ? 'page' : undefined}
       {...props}
@@ -314,6 +315,7 @@ function Results({ query, openId, onOpen }) {
         <li key={note.id}>
           <Link
             href={`/admin/notes/${note.id}`}
+            prefetch={false}
             aria-current={note.id === openId ? 'page' : undefined}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey) return;

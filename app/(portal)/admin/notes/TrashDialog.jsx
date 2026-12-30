@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ago, api } from '@/components/workspace/api';
-import { attempt, Dialog, toast } from '@/components/workspace/ui';
+import { attempt, Dialog, toast, useSure } from '@/components/workspace/ui';
 import { useNotes } from './NotesShell';
 
 export default function TrashDialog({ open, onClose }) {
@@ -19,7 +19,7 @@ function TrashList({ onClose }) {
   const { restore } = useNotes();
   const [notes, setNotes] = useState(null);
   const [failed, setFailed] = useState('');
-  const [sure, setSure] = useState(null); // the note whose "Delete" was pressed once
+  const [sure, setSure] = useSure(); // the note whose "Delete" was pressed once
   const [busy, setBusy] = useState(false);
   const load = useCallback(
     () =>
@@ -84,7 +84,6 @@ function TrashList({ onClose }) {
             className={sure === note.id ? 'btn btn-sm danger sure' : 'btn btn-sm danger'}
             disabled={busy}
             onClick={() => remove(note)}
-            onBlur={() => setSure((s) => (s === note.id ? null : s))}
           >
             {sure === note.id ? 'Delete for good?' : 'Delete'}
           </button>

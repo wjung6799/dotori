@@ -62,8 +62,10 @@ export default function NotesShell({ me, children }) {
         if (stopped) return;
         if (stamp.current !== null && next.stamp !== stamp.current) void reload();
         setBeat({ id: openId, note: next.note });
-      } catch {
-        // Offline for a moment. The next round tries again.
+      } catch (error) {
+        // Signed out: ask again when somebody comes back to this window. Anything else, such as no
+        // connection for a moment: the next round tries again.
+        if (error.code === 'signed_out') return;
       }
       clearTimeout(timer);
       if (!stopped) timer = setTimeout(ask, Date.now() - lastActive < BUSY_FOR ? OFTEN : SELDOM);

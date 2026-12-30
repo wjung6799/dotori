@@ -38,7 +38,7 @@ export default function NotesHome() {
           <ul className="notes-recent">
             {recent.map((note) => (
               <li key={note.id}>
-                <Link href={`/admin/notes/${note.id}`}>
+                <Link href={`/admin/notes/${note.id}`} prefetch={false}>
                   <span className="ico" aria-hidden="true">
                     {note.icon || '📄'}
                   </span>

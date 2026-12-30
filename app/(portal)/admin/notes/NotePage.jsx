@@ -2,8 +2,9 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ago, api } from '@/components/workspace/api';
+import { dashboardNames } from '@/components/workspace/dashboard/names';
 import { ChevronLeft, Close, Copy, Dots, History, Sparkle, Star, Wide } from '@/components/workspace/icons';
 import { attempt, cx, Menu, toast, useTabTitle } from '@/components/workspace/ui';
 import { blocksToMarkdown } from '@/lib/workspace/markdown';
@@ -133,7 +134,7 @@ export default function NotePage({ id }) {
         note: (noteId) =>
           byId.has(noteId) && { title: byId.get(noteId).title, url: `${origin}/admin/notes/${noteId}` },
         dashboard: (dashboardId) => ({
-          title: 'Dashboard',
+          title: dashboardNames.get(dashboardId) ?? 'Dashboard',
           url: `${origin}/admin/dashboards/${dashboardId}`,
         }),
       });
@@ -327,7 +328,8 @@ function AiChange({ note, onSee, onUndo }) {
   const key = `dotori:note-ai:${note.id}`;
   const [hidden, setHidden] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // Before anything is painted, or a line that was hidden would flash up with every visit.
+  useLayoutEffect(() => {
     try {
       setHidden(localStorage.getItem(key));
     } catch {
@@ -344,22 +346,24 @@ function AiChange({ note, onSee, onUndo }) {
         <b>{who}</b> {ai.undoTo ? 'changed' : 'wrote'} this note {ago(ai.at)}
         {ai.undoTo && ai.summary ? `: ${ai.summary}` : '.'}
       </span>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onSee}>
-        See changes
-      </button>
       {ai.undoTo ? (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await onUndo();
-            setBusy(false);
-          }}
-        >
-          Undo
-        </button>
+        <>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onSee}>
+            See changes
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await onUndo();
+              setBusy(false);
+            }}
+          >
+            Undo
+          </button>
+        </>
       ) : null}
       <button
         type="button"
