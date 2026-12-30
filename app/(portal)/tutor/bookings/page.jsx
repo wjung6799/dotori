@@ -33,6 +33,7 @@ export default function TutorBookingsPage() {
   const [slotKey, setSlotKey] = useState('');
   const [recurring, setRecurring] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [pastMsg, setPastMsg] = useState(null); // result of marking a past session
   const [busy, setBusy] = useState(false);
 
   const isPast = mode === 'past';
@@ -140,6 +141,25 @@ export default function TutorBookingsPage() {
         loadSlots();
       }
     } finally { setBusy(false); }
+  }
+
+  // A student who did not come: the session stays on the record and still
+  // counts as used. Undo puts it back as an ordinary past session.
+  async function markNoShow(id, missed) {
+    if (missed && !confirm('Mark this session as a no-show? It still counts as one of the family’s sessions.')) return;
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/tutor/bookings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: missed ? 'no_show' : 'undo_no_show' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      setPastMsg({ ok: res.ok, text: res.ok ? d.message || 'Saved.' : d.error || 'That did not go through.' });
+      loadBookings();
+    } catch {
+      setPastMsg({ ok: false, text: 'Could not reach the server. Nothing was changed.' });
+    }
   }
 
   async function cancelBooking(id, logged) {
@@ -340,6 +360,11 @@ export default function TutorBookingsPage() {
         <div className="card-head">
           <h2>Past sessions</h2>
         </div>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          If a student did not come, mark the session as a no-show. It stays on the record and
+          still counts as one of the family&rsquo;s sessions.
+        </p>
+        {pastMsg ? <div className={`notice ${pastMsg.ok ? 'ok' : 'err'}`}>{pastMsg.text}</div> : null}
 
         {!bookingsLoaded ? (
           <div className="empty">
@@ -364,6 +389,11 @@ export default function TutorBookingsPage() {
                       ✓ logged
                     </span>
                   )}
+                  {b.status === 'no_show' && (
+                    <span className="pill err" title="The student did not come; the session counts as used" style={{ marginLeft: '0.4rem' }}>
+                      No-show
+                    </span>
+                  )}
                   <div className="meta">{famName(b.userId)}</div>
                   <SessionTypeDetail session={b.session} />
                 </div>
@@ -372,6 +402,16 @@ export default function TutorBookingsPage() {
                 {b.status === 'completed' && (
                   <button className="btn btn-ghost btn-sm" onClick={() => cancelBooking(b._id, true)}>
                     Remove
+                  </button>
+                )}
+                {b.status === 'scheduled' && (
+                  <button className="btn btn-ghost btn-sm" onClick={() => markNoShow(b._id, true)}>
+                    No-show
+                  </button>
+                )}
+                {b.status === 'no_show' && (
+                  <button className="btn btn-ghost btn-sm" onClick={() => markNoShow(b._id, false)}>
+                    Undo
                   </button>
                 )}
               </div>

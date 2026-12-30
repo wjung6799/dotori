@@ -30,6 +30,7 @@ const tuitionCents = (c) => Math.round(Number(c?.price || 0) * 100);
 // carries the wording as well as the tone.
 const STATUS = {
   pending: { cls: 'pill warn', text: 'Waiting on the office' },
+  waitlist: { cls: 'pill info', text: 'On the waitlist' },
   approved: { cls: 'pill ok', text: 'Approved' },
   declined: { cls: 'pill err', text: 'Declined' },
 };
@@ -333,6 +334,11 @@ export default function TutorPlacementPage() {
                     {r.declineReason ? (
                       <div className="meta" style={{ marginTop: '0.35rem' }}>
                         Office said: {r.declineReason}
+                      </div>
+                    ) : null}
+                    {r.status === 'waitlist' && r.waitlistNote ? (
+                      <div className="meta" style={{ marginTop: '0.35rem' }}>
+                        Office said: {r.waitlistNote}
                       </div>
                     ) : null}
                   </div>

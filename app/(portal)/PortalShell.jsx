@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
+import { QUEUES_CHANGED } from './queues';
 
 // Sidebar + mobile drawer. The links are rendered from the server-provided user,
 // so there is no signed-out flash the way the marketing header has: the portal
@@ -24,6 +25,7 @@ const FAMILY_NAV = [
     links: [
       { href: '/dashboard/students', label: 'Students', icon: '🌱' },
       { href: '/dashboard/reports', label: 'Reports & feedback', icon: '📄' },
+      { href: '/dashboard/messages', label: 'Messages', icon: '✉' },
     ],
   },
   {
@@ -66,6 +68,8 @@ const ADMIN_NAV = [
       // countKey wires this row to a live number from /api/admin/enrollment-requests:
       // a queue nobody can see the depth of is a queue nobody clears.
       { href: '/admin/requests', label: 'Placement requests', icon: '📥', countKey: 'pending' },
+      // Same idea, from /api/admin/messages: what families wrote and nobody answered yet.
+      { href: '/admin/messages', label: 'Family messages', icon: '✉', countKey: 'messages' },
       { href: '/admin/surveys', label: 'Enrollment forms', icon: '📝', exact: true },
       { href: '/admin/waitlist', label: 'Waitlist', icon: '⏳', exact: true },
     ],
@@ -144,7 +148,8 @@ export default function PortalShell({ user, canBook = false, children }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const isAdmin = user?.role === 'admin';
-  const [pendingRequests, setPendingRequests] = useState(0);
+  // Depth of the office's queues, keyed like the countKey on the nav rows.
+  const [counts, setCounts] = useState({ pending: 0, messages: 0 });
   // Whether this admin also has a Tutor profile linked; decides if the
   // instructor section joins their sidebar.
   const [teachesToo, setTeachesToo] = useState(false);
@@ -159,14 +164,27 @@ export default function PortalShell({ user, canBook = false, children }) {
   useEffect(() => {
     if (!isAdmin) return undefined;
     let cancelled = false;
-    fetch('/api/admin/enrollment-requests?status=pending')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d) setPendingRequests(d.pendingCount || 0);
-      })
-      .catch(() => {});
+    const load = () => {
+      fetch('/api/admin/enrollment-requests?status=pending')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!cancelled && d) setCounts((c) => ({ ...c, pending: d.pendingCount || 0 }));
+        })
+        .catch(() => {});
+      fetch('/api/admin/messages?status=new')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!cancelled && d) setCounts((c) => ({ ...c, messages: d.newCount || 0 }));
+        })
+        .catch(() => {});
+    };
+    load();
+    // The queue pages say when they answered something, so the badge does not
+    // keep counting a request the admin just dealt with.
+    window.addEventListener(QUEUES_CHANGED, load);
     return () => {
       cancelled = true;
+      window.removeEventListener(QUEUES_CHANGED, load);
     };
   }, [isAdmin]);
 
@@ -233,8 +251,8 @@ export default function PortalShell({ user, canBook = false, children }) {
                 >
                   <span className="ico" aria-hidden="true">{l.icon}</span>
                   {l.label}
-                  {l.countKey === 'pending' && pendingRequests > 0 ? (
-                    <span className="badge">{pendingRequests}</span>
+                  {l.countKey && counts[l.countKey] > 0 ? (
+                    <span className="badge">{counts[l.countKey]}</span>
                   ) : null}
                 </Link>
               ))}

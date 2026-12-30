@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import Class from '@/lib/models/Class';
-import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
+import EnrollmentRequest, { LIVE_REQUEST_STATUSES } from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import RegistrationWindow from '@/lib/models/RegistrationWindow';
 import { getCurrentUser, unauthorized } from '@/lib/auth-helpers';
@@ -15,6 +15,10 @@ export const dynamic = 'force-dynamic';
 // queue instructors propose into, because the office still decides the level:
 // approval is what creates the Enrollment and its Invoice. Nothing here charges
 // anyone.
+//
+// Asking for a group class that is already full does not fail: the request goes
+// on that class's waitlist instead, and the office approves it from there when
+// a seat opens.
 //
 // Sessions paid with credits are a different operation (packs the family buys
 // and books itself at /dashboard/booking) and never come through here.
@@ -54,6 +58,7 @@ export async function GET() {
         note: source === 'family' ? r.note : '',
         status: r.status,
         declineReason: source === 'family' ? r.declineReason : '',
+        waitlistNote: source === 'family' ? r.waitlistNote || '' : '',
         source,
         createdAt: r.createdAt,
         decidedAt: r.decidedAt,
@@ -119,26 +124,41 @@ export async function POST(request) {
     return Response.json({ error: `${studentName} is already in ${cls.name}.` }, { status: 409 });
   }
 
-  const pending = await EnrollmentRequest.findOne({ userId: familyId, classId, studentName, status: 'pending' });
-  if (pending) {
+  const live = await EnrollmentRequest.findOne({
+    userId: familyId,
+    classId,
+    studentName,
+    status: { $in: LIVE_REQUEST_STATUSES },
+  });
+  if (live) {
     return Response.json(
-      { error: `You already asked for a seat for ${studentName} in ${cls.name}. The school will get back to you.` },
+      {
+        error:
+          live.status === 'waitlist'
+            ? `${studentName} is already on the waitlist for ${cls.name}. The school will email you if a seat opens.`
+            : `You already asked for a seat for ${studentName} in ${cls.name}. The school will get back to you.`,
+      },
       { status: 409 },
     );
   }
 
-  // Seats are checked again at approval. This only stops a family asking for a
-  // class that is visibly full; the office's manual count wins when set, as it
-  // does on the catalog.
+  // Seats are checked again at approval. A class that is visibly full takes the
+  // ask onto its waitlist; the office's manual count wins when set, as it does
+  // on the catalog. Private and semi-private classes are slots the school
+  // assigns one family at a time, so a full one has no waitlist to join.
   const seated = await Enrollment.countDocuments({ classId, paymentStatus: { $in: ['pending', 'paid'] } });
-  if ((cls.manualEnrolled ?? seated) >= (cls.capacity ?? 0)) {
+  const full = (cls.manualEnrolled ?? seated) >= (cls.capacity ?? 0);
+  if (full && cls.category === '1on1') {
     return Response.json(
-      { error: `${cls.name} is full. Contact the school to ask about a waitlist or another time.` },
+      { error: `${cls.name} is full. Contact the school to ask about another time.` },
       { status: 409 },
     );
   }
 
-  const openCount = await EnrollmentRequest.countDocuments({ userId: familyId, status: 'pending' });
+  const openCount = await EnrollmentRequest.countDocuments({
+    userId: familyId,
+    status: { $in: LIVE_REQUEST_STATUSES },
+  });
   if (openCount >= MAX_PENDING) {
     return Response.json(
       { error: 'You have several requests waiting already. Please wait for the school to answer those first.' },
@@ -154,6 +174,7 @@ export async function POST(request) {
     studentName,
     classId,
     note,
+    ...(full ? { status: 'waitlist', waitlistedAt: new Date() } : {}),
   });
 
   // Best-effort: the request is already in the queue (and counted on the admin
@@ -168,18 +189,20 @@ export async function POST(request) {
       className: cls.name,
       schedule: cls.schedule,
       note,
+      waitlist: full,
       siteUrl: process.env.SITE_URL || 'https://www.dotorischool.org',
     });
   } catch (err) {
     console.error('Enrollment request alert failed:', String(created._id), err?.message || err);
   }
 
-  return Response.json({ ok: true, id: String(created._id) }, { status: 201 });
+  return Response.json({ ok: true, id: String(created._id), status: created.status }, { status: 201 });
 }
 
-// DELETE /api/family/enrollment-requests?id=  the family withdraws its own ask.
-// Only while it is still pending: once decided it is part of the record. An
-// instructor's proposal is the instructor's to withdraw, not the family's.
+// DELETE /api/family/enrollment-requests?id=  the family withdraws its own ask,
+// or leaves a waitlist. Only while it is still pending or waiting: once decided
+// it is part of the record. An instructor's proposal is the instructor's to
+// withdraw, not the family's.
 export async function DELETE(request) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -195,7 +218,7 @@ export async function DELETE(request) {
     _id: id,
     userId: familyIdOf(user),
     source: 'family',
-    status: 'pending',
+    status: { $in: LIVE_REQUEST_STATUSES },
   });
   if (!removed) return Response.json({ error: 'Request not found.' }, { status: 404 });
 

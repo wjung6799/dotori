@@ -1,6 +1,6 @@
 import dbConnect from '@/lib/db';
 import Class from '@/lib/models/Class';
-import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
+import EnrollmentRequest, { LIVE_REQUEST_STATUSES } from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import User from '@/lib/models/User';
 import { getTutorOrAdmin, unauthorized } from '@/lib/auth-helpers';
@@ -42,6 +42,7 @@ export async function GET() {
       note: r.note,
       status: r.status,
       declineReason: r.declineReason,
+      waitlistNote: r.waitlistNote || '',
       createdAt: r.createdAt,
       decidedAt: r.decidedAt,
     })),
@@ -89,9 +90,22 @@ export async function POST(request) {
     return Response.json({ error: 'That student is already in this class.' }, { status: 409 });
   }
 
-  const pending = await EnrollmentRequest.findOne({ userId, classId, studentName, status: 'pending' });
-  if (pending) {
-    return Response.json({ error: 'A request for that student is already waiting for the office.' }, { status: 409 });
+  const live = await EnrollmentRequest.findOne({
+    userId,
+    classId,
+    studentName,
+    status: { $in: LIVE_REQUEST_STATUSES },
+  });
+  if (live) {
+    return Response.json(
+      {
+        error:
+          live.status === 'waitlist'
+            ? 'That student is already on the waitlist for this class.'
+            : 'A request for that student is already waiting for the office.',
+      },
+      { status: 409 },
+    );
   }
 
   // Seats are checked again at approval — this is only so an instructor is not
