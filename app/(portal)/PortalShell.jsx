@@ -53,6 +53,13 @@ const ADMIN_NAV = [
     ],
   },
   {
+    section: 'Workspace',
+    links: [
+      { href: '/admin/notes', label: 'Notes', icon: '📒' },
+      { href: '/admin/connections', label: 'AI connections', icon: '🔌' },
+    ],
+  },
+  {
     section: 'Money',
     links: [
       { href: '/admin/invoices', label: 'Invoices', icon: '🧾' },

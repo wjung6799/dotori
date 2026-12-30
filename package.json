@@ -10,6 +10,12 @@
   },
   "dependencies": {
     "@auth/mongodb-adapter": "^3.11.2",
+    "@blocknote/core": "^0.59.0",
+    "@blocknote/mantine": "^0.59.0",
+    "@blocknote/react": "^0.59.0",
+    "@mantine/core": "^8.3.18",
+    "@mantine/hooks": "^8.3.18",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@payloadcms/db-mongodb": "^3.86.0",
     "@payloadcms/next": "^3.86.0",
     "@payloadcms/richtext-lexical": "^3.86.0",
@@ -30,7 +36,8 @@
     "resend": "^6.16.0",
     "sharp": "^0.35.3",
     "stripe": "^20.4.1",
-    "vercel": "^54.18.5"
+    "vercel": "^54.18.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "19.2.17"

@@ -1,0 +1,207 @@
+/* ==========================================================================
+   Pieces shared by the notes, dashboards and AI connections screens. Tokens
+   come from app/(portal)/portal.css, which is always loaded before this.
+   ========================================================================== */
+
+.ws :focus-visible,
+.ws-menu :focus-visible,
+.ws-dialog :focus-visible {
+    outline: 2px solid var(--brown-mid);
+    outline-offset: 1px;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+
+.icon-btn:hover { background: var(--line-soft); color: var(--brown-dark); }
+.icon-btn:disabled { opacity: 0.45; cursor: default; background: none; }
+.icon-btn.small { width: 24px; height: 24px; border-radius: 6px; }
+.icon-btn.lit { color: var(--accent-ink); }
+
+.linkish {
+    border: 0;
+    padding: 0;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    color: var(--accent-ink);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.btn.danger { background: var(--surface); color: var(--err); border-color: #ecc9c4; }
+.btn.danger:hover { background: var(--err-bg); }
+.btn.danger.sure { background: var(--err); color: #fff; border-color: var(--err); }
+
+/* Menu ------------------------------------------------------------------- */
+
+.ws-menu {
+    position: fixed;
+    z-index: 90;
+    min-width: 210px;
+    max-width: min(300px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 10px 34px rgba(74, 60, 40, 0.18);
+}
+
+.ws-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.42rem 0.55rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.88rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ws-menu-item:hover,
+.ws-menu-item:focus { background: var(--surface-2); outline: none; }
+.ws-menu-item:focus-visible { background: var(--line-soft); outline: none; }
+.ws-menu-item:disabled { color: var(--ink-3); cursor: default; }
+.ws-menu-item .ico { display: inline-flex; justify-content: center; width: 18px; flex: none; color: var(--ink-2); }
+.ws-menu-item .grow { flex: 1; min-width: 0; }
+.ws-menu-item.danger,
+.ws-menu-item.danger .ico { color: var(--err); }
+.ws-menu-line { height: 1px; margin: 5px 4px; background: var(--line-soft); }
+
+/* Dialog ----------------------------------------------------------------- */
+
+.ws-dialog {
+    width: min(560px, calc(100vw - 24px));
+    max-height: min(86dvh, 860px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 70px rgba(47, 39, 23, 0.3);
+}
+
+.ws-dialog.sm { width: min(440px, calc(100vw - 24px)); }
+.ws-dialog.lg { width: min(1040px, calc(100vw - 24px)); }
+.ws-dialog::backdrop { background: rgba(47, 39, 23, 0.4); }
+.ws-dialog-box { display: flex; flex-direction: column; max-height: min(86dvh, 860px); }
+
+.ws-dialog-box > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 0.9rem 0.85rem 1.2rem;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.ws-dialog-box > header h2 {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ws-dialog-body { min-height: 0; overflow-y: auto; padding: 1.1rem 1.2rem 1.25rem; }
+
+.ws-dialog-box > footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.8rem 1.2rem;
+    border-top: 1px solid var(--line-soft);
+}
+
+.ws-picks { list-style: none; margin: 0.7rem 0 0; padding: 0; }
+
+.ws-picks button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.5rem 0.55rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.92rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ws-picks button:hover { background: var(--surface-2); }
+.ws-picks .ico { width: 20px; flex: none; text-align: center; }
+.ws-picks .grow { min-width: 0; overflow-wrap: anywhere; }
+.ws-picks small { display: block; color: var(--ink-2); font-size: 0.78rem; }
+
+/* Short messages --------------------------------------------------------- */
+
+.ws-toasts {
+    position: fixed;
+    z-index: 95;
+    inset: auto 0 max(18px, env(safe-area-inset-bottom)) 0;
+    display: flex;
+    justify-content: center;
+    padding: 0 12px;
+    pointer-events: none;
+}
+
+.ws-toast {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    max-width: 560px;
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    background: #3d3122;
+    color: #fff;
+    font-size: 0.9rem;
+    box-shadow: 0 10px 34px rgba(47, 39, 23, 0.35);
+    pointer-events: auto;
+}
+
+.ws-toast.err { background: #7d2016; }
+
+.ws-toast a,
+.ws-toast button {
+    flex: none;
+    border: 0;
+    padding: 0.15rem 0.3rem;
+    background: none;
+    color: #ffd3b3;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+@media (pointer: coarse) {
+    .icon-btn { width: 40px; height: 40px; }
+    .icon-btn.small { width: 34px; height: 34px; }
+    .ws-menu-item { padding-block: 0.65rem; }
+    .ws-picks button { padding-block: 0.7rem; }
+}
