@@ -89,8 +89,8 @@ function HowTo({ url, onMakeKey }) {
               </li>
             </ol>
             <p className="muted small">
-              OpenAI offers this for ChatGPT Business, Enterprise and Edu. In a Business workspace an owner or
-              admin has to add it.
+              If you do not see <strong>Add custom MCP server</strong>, your ChatGPT plan or workspace does
+              not offer it. In a Business workspace an owner or admin has to add it.
             </p>
           </>
         ) : way === 'claude' ? (
