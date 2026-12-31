@@ -3,12 +3,19 @@
 import { useEffect, useState } from 'react';
 
 import LocalTime from '../../LocalTime';
+import { QUEUES_CHANGED } from '../../queues';
 
+// "Class waitlist" rather than "Waitlist": the sidebar's Waitlist is the public
+// sign-up list for 1:1 lessons, which is a different thing.
 const FILTERS = [
   ['pending', 'Pending'],
+  ['waitlist', 'Class waitlist'],
   ['approved', 'Approved'],
   ['declined', 'Declined'],
 ];
+
+// A request the office can still act on.
+const isLive = (r) => r.status === 'pending' || r.status === 'waitlist';
 
 function money(cents) {
   const c = cents || 0;
@@ -31,7 +38,7 @@ function statusPill(status) {
   if (status === 'approved') return 'pill ok';
   if (status === 'declined') return 'pill mute';
   if (status === 'pending') return 'pill warn';
-  return 'pill info';
+  return 'pill info'; // waitlist
 }
 
 // Who raised the request. Families now ask for seats themselves, and the office
@@ -43,15 +50,19 @@ export default function AdminRequestsPage() {
   const [filter, setFilter] = useState('pending'); // pending is the only status anyone acts on
   const [requests, setRequests] = useState(null); // null = still loading
   const [pendingCount, setPendingCount] = useState(null);
+  const [waitlistCount, setWaitlistCount] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [msg, setMsg] = useState(null); // result of the last decision: { type, text }
   const [reloadKey, setReloadKey] = useState(0);
-  const [declining, setDeclining] = useState(''); // id of the request whose reason box is open
+  const [declining, setDeclining] = useState(''); // id of the request whose answer box is open
+  // What that box is for: 'decline' closes the request, 'waitlist' parks it
+  // until a seat opens.
+  const [answerMode, setAnswerMode] = useState('decline');
   const [reason, setReason] = useState('');
   const [paidIds, setPaidIds] = useState({}); // id -> "already paid offline"
-  // id -> "email the family that the seat is confirmed". Unset means the default
-  // for its source: on for a family's own ask (they are waiting for an answer),
-  // off for an instructor's.
+  // id -> "email the family the answer" (seat confirmed, waitlisted or
+  // declined). Unset means the default for its source: on for a family's own
+  // ask (they are waiting for an answer), off for an instructor's.
   const [sendIds, setSendIds] = useState({});
   const [busyId, setBusyId] = useState('');
 
@@ -68,6 +79,7 @@ export default function AdminRequestsPage() {
         if (!alive) return;
         setRequests(json.requests || []);
         setPendingCount(json.pendingCount ?? 0);
+        setWaitlistCount(json.waitlistCount ?? 0);
       } catch (err) {
         if (!alive) return;
         setRequests([]);
@@ -103,10 +115,19 @@ export default function AdminRequestsPage() {
         return;
       }
 
-      if (data.status === 'declined') {
+      if (data.status === 'declined' || data.status === 'waitlist') {
+        const told = data.emailed
+          ? ' The family was emailed.'
+          : data.notify
+            ? ' The email did not go out, so let the family know.'
+            : '';
         setMsg({
-          type: 'ok',
-          text: `Declined — ${request.studentName} was not placed in ${request.class.name}.`,
+          type: data.notify && !data.emailed ? 'warn' : 'ok',
+          text:
+            (data.status === 'declined'
+              ? `Declined — ${request.studentName} was not placed in ${request.class.name}.`
+              : `${request.studentName} is on the waitlist for ${request.class.name}. Approve the request from Class waitlist when a seat opens.`) +
+            told,
         });
       } else {
         const told = data.emailed
@@ -123,6 +144,7 @@ export default function AdminRequestsPage() {
       setDeclining('');
       setReason('');
       setReloadKey((k) => k + 1);
+      window.dispatchEvent(new Event(QUEUES_CHANGED));
     } catch {
       setMsg({ type: 'err', text: 'Network trouble — nothing was saved. Try again.' });
     } finally {
@@ -132,8 +154,8 @@ export default function AdminRequestsPage() {
 
   const loading = requests === null;
   const list = requests || [];
-  const pending = list.filter((r) => r.status === 'pending');
-  const decided = list.filter((r) => r.status !== 'pending');
+  const pending = list.filter(isLive);
+  const decided = list.filter((r) => !isLive(r));
 
   return (
     <>
@@ -158,6 +180,7 @@ export default function AdminRequestsPage() {
             >
               {label}
               {key === 'pending' && pendingCount ? ` (${pendingCount})` : ''}
+              {key === 'waitlist' && waitlistCount ? ` (${waitlistCount})` : ''}
             </button>
           ))}
         </div>
@@ -167,7 +190,9 @@ export default function AdminRequestsPage() {
         Instructors propose a placement when they think a student is ready for a class, and
         families can ask for a seat from their portal. Either way the office decides the level.
         Approving one confirms the seat and puts the tuition on an invoice that waits under{' '}
-        <a href="/admin/invoices">Invoices</a>, where you can change it before sending it.
+        <a href="/admin/invoices">Invoices</a>, where you can change it before sending it. A
+        family that asks for a full class goes on its waitlist; approve them from Class waitlist
+        when a seat opens.
       </p>
 
       {loadError ? <div className="notice err">{loadError}</div> : null}
@@ -189,7 +214,9 @@ export default function AdminRequestsPage() {
             <p>
               {filter === 'pending'
                 ? 'Nothing waiting. Requests from instructors and families will show up here.'
-                : `No ${filter} requests yet.`}
+                : filter === 'waitlist'
+                  ? 'Nobody is waiting for a seat in a full class.'
+                  : `No ${filter} requests yet.`}
             </p>
           </div>
         </div>
@@ -203,6 +230,10 @@ export default function AdminRequestsPage() {
         const alreadyPaid = paidIds[r.id] === true;
         const fromFamily = isFamily(r);
         const wantsEmail = sendIds[r.id] ?? fromFamily;
+        const waiting = r.status === 'waitlist';
+        // Counted the way approval counts, so "room" here means Approve will go through.
+        const seatsLeft = Math.max(0, (r.class.capacity || 0) - (r.class.seated || 0));
+        const toWaitlist = answerMode === 'waitlist';
 
         return (
           <div className="card" key={r.id}>
@@ -212,6 +243,11 @@ export default function AdminRequestsPage() {
                 {fromFamily ? (
                   <span className="pill info" style={{ marginLeft: '0.5rem', verticalAlign: 'middle' }}>
                     Family request
+                  </span>
+                ) : null}
+                {waiting ? (
+                  <span className="pill warn" style={{ marginLeft: '0.5rem', verticalAlign: 'middle' }}>
+                    On the waitlist
                   </span>
                 ) : null}
               </h2>
@@ -226,6 +262,13 @@ export default function AdminRequestsPage() {
                 <div className="muted small">
                   {[r.class.schedule, termLabel(r.class.quarter)].filter(Boolean).join(' · ') ||
                     'Schedule not set'}
+                </div>
+                <div className="small" style={{ marginTop: '0.3rem' }}>
+                  <span className={`pill ${seatsLeft ? 'ok' : 'err'}`}>
+                    {seatsLeft
+                      ? `${seatsLeft} of ${r.class.capacity} seats open`
+                      : `Full (${r.class.seated}/${r.class.capacity})`}
+                  </span>
                 </div>
               </div>
               <div>
@@ -247,6 +290,17 @@ export default function AdminRequestsPage() {
                     {fromFamily ? 'Family’s note' : 'Instructor’s note'}
                   </div>
                   <div>{r.note}</div>
+                </div>
+              </div>
+            ) : null}
+
+            {waiting && r.waitlistNote ? (
+              <div className="row" style={{ marginTop: '0.9rem' }}>
+                <div className="main">
+                  <div className="muted small">
+                    {fromFamily ? 'What the office told the family' : 'Office note'}
+                  </div>
+                  <div>{r.waitlistNote}</div>
                 </div>
               </div>
             ) : null}
@@ -274,28 +328,66 @@ export default function AdminRequestsPage() {
             {declining === r.id ? (
               // A reason lives on the record forever, so it gets a real textarea
               // rather than a prompt the instructor can never read back.
-              <div className="field" style={{ marginTop: '1rem', marginBottom: 0 }}>
-                <label htmlFor={`reason-${r.id}`}>Why are you declining?</label>
-                <textarea
-                  id={`reason-${r.id}`}
-                  rows={3}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Class is full — put her on the waitlist for winter."
-                />
-                <div className="hint">
-                  {fromFamily
-                    ? 'Saved on the request. The family will see this reason in their portal.'
-                    : 'Saved on the request so the instructor knows what happened.'}
+              <div style={{ marginTop: '1rem' }}>
+                <div className="field" style={{ marginBottom: '0.5rem' }}>
+                  <label htmlFor={`reason-${r.id}`}>
+                    {toWaitlist ? 'Anything to tell them? (optional)' : 'Why are you declining?'}
+                  </label>
+                  <textarea
+                    id={`reason-${r.id}`}
+                    rows={3}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder={
+                      toWaitlist
+                        ? 'Two families are ahead of you. We will write as soon as a seat opens.'
+                        : 'This level is not the right fit yet. Let us talk about Book Club A instead.'
+                    }
+                  />
+                  <div className="hint">
+                    {fromFamily
+                      ? 'Saved on the request. The family will see this in their portal.'
+                      : 'Saved on the request so the instructor knows what happened.'}
+                  </div>
                 </div>
+                {/* Outside .field, like the checkboxes below: the portal's form
+                    styles stretch every input in a field to full width. */}
+                <label
+                  className="small muted"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={wantsEmail}
+                    disabled={busy}
+                    onChange={(e) =>
+                      setSendIds((prev) => ({ ...prev, [r.id]: e.target.checked }))
+                    }
+                  />
+                  {toWaitlist
+                    ? 'Email the family that they are on the waitlist'
+                    : 'Email the family that the request was declined'}
+                </label>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    disabled={busy || !reason.trim()}
-                    onClick={() => decide(r, { action: 'decline', reason: reason.trim() })}
+                    disabled={busy || (!toWaitlist && !reason.trim())}
+                    onClick={() =>
+                      decide(r, {
+                        action: toWaitlist ? 'waitlist' : 'decline',
+                        reason: reason.trim(),
+                        notify: wantsEmail,
+                      })
+                    }
                   >
-                    {busy ? 'Declining…' : 'Confirm decline'}
+                    {toWaitlist
+                      ? busy
+                        ? 'Saving…'
+                        : 'Put on the waitlist'
+                      : busy
+                        ? 'Declining…'
+                        : 'Confirm decline'}
                   </button>
                   <button
                     type="button"
@@ -334,12 +426,28 @@ export default function AdminRequestsPage() {
                 >
                   {busy ? 'Approving…' : 'Approve'}
                 </button>
+                {waiting ? null : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setDeclining(r.id);
+                      setAnswerMode('waitlist');
+                      setReason('');
+                      setMsg(null);
+                    }}
+                  >
+                    Waitlist
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
                   disabled={busy}
                   onClick={() => {
                     setDeclining(r.id);
+                    setAnswerMode('decline');
                     setReason('');
                     setMsg(null);
                   }}
@@ -376,6 +484,12 @@ export default function AdminRequestsPage() {
                   />
                   Email the family that the seat is confirmed
                 </label>
+                {!seatsLeft ? (
+                  <span className="small muted" style={{ flexBasis: '100%' }}>
+                    The class is full, so Approve will be refused until a seat opens or the
+                    capacity is raised in the <a href="/admin/classes">class catalog</a>.
+                  </span>
+                ) : null}
               </div>
             )}
           </div>

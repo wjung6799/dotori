@@ -395,7 +395,7 @@ function BookingsTab() {
             {' · '}{b.studentName} · {b.tutorId?.name || 'Instructor'}
             {' · '}<span className="muted">{famName(b.userId)}</span>
             <SessionTypePill session={b.session} style={{ marginLeft: 8 }} />
-            {b.status !== 'scheduled' ? <span className="pill warn" style={{ marginLeft: 8 }}>{b.status}</span> : null}
+            {b.status !== 'scheduled' ? <span className="pill warn" style={{ marginLeft: 8 }}>{b.lateCancel ? 'late cancel' : b.status.replace('_', '-')}</span> : null}
             <SessionTypeDetail session={b.session} />
           </div>
           {b.status === 'scheduled' ? (
@@ -468,7 +468,7 @@ function PlacementTab() {
                   {' · '}<span className="strong">{b.studentName}</span>
                   {n.Grade ? <span className="muted"> · Grade {n.Grade}</span> : null}
                   {' · '}{b.tutorId?.name || 'Instructor'}
-                  {b.status !== 'scheduled' ? <span className="pill warn" style={{ marginLeft: 8 }}>{b.status}</span> : null}
+                  {b.status !== 'scheduled' ? <span className="pill warn" style={{ marginLeft: 8 }}>{b.lateCancel ? 'late cancel' : b.status.replace('_', '-')}</span> : null}
                   <div className="muted small" style={{ marginTop: 3 }}>
                     {[n.Parent && `Parent: ${n.Parent}`, n.Email, n.Phone, n.Track && `Track: ${n.Track}`]
                       .filter(Boolean)

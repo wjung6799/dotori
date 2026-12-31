@@ -1,26 +1,29 @@
 import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
-import EnrollmentRequest from '@/lib/models/EnrollmentRequest';
+import EnrollmentRequest, { LIVE_REQUEST_STATUSES } from '@/lib/models/EnrollmentRequest';
 import Enrollment from '@/lib/models/Enrollment';
 import Class from '@/lib/models/Class';
 import { billSeat } from '@/lib/invoicing';
 import { termLabel } from '@/lib/registration';
-import { sendSeatConfirmed } from '@/lib/mailer';
+import { sendSeatConfirmed, sendSeatRequestAnswered } from '@/lib/mailer';
 import { getAdminUser, forbidden } from '@/lib/auth-helpers';
 import { familyRecipients } from '@/lib/family';
 
 export const dynamic = 'force-dynamic';
 
 // PATCH /api/admin/enrollment-requests/:id
-//   body { action: 'approve'|'decline', reason?, markPaid?, notify? }
+//   body { action: 'approve'|'decline'|'waitlist', reason?, markPaid?, notify? }
 // Approving makes the seat real: it creates the Enrollment, puts the tuition on
 // the family's DRAFT invoice for the quarter, and closes the request. The family
 // is not billed here. The office edits the drafts and sends them from the
-// invoices page. Declining just records why.
+// invoices page. Declining records why. 'waitlist' parks a request that has no
+// seat to go to; it stays open and can be approved or declined later.
 //
-// notify emails the family that the seat is confirmed, with no amount. A family
-// that asked for the seat is waiting for an answer, so it defaults on for them;
-// an instructor's proposal may be news to the family, so there it defaults off.
+// notify emails the family the answer: the seat is confirmed (no amount), the
+// request is on the waitlist, or it was declined, with the office's words. A
+// family that asked for the seat is waiting for an answer, so it defaults on for
+// them; an instructor's proposal may be news to the family, so there it
+// defaults off.
 export async function PATCH(request, { params }) {
   const admin = await getAdminUser();
   if (!admin) return forbidden();
@@ -40,20 +43,58 @@ export async function PATCH(request, { params }) {
   await dbConnect();
   const req = await EnrollmentRequest.findById(id);
   if (!req) return Response.json({ error: 'Request not found.' }, { status: 404 });
-  if (req.status !== 'pending') {
+  if (!LIVE_REQUEST_STATUSES.includes(req.status)) {
     return Response.json({ error: `This request was already ${req.status}.` }, { status: 409 });
   }
 
   const adminName =
     [admin.firstName, admin.lastName].filter(Boolean).join(' ') || admin.name || admin.email;
+  const fromFamily = (req.source || 'tutor') === 'family';
+  const notify = typeof body?.notify === 'boolean' ? body.notify : fromFamily;
+  const reason = (body?.reason || '').toString().trim().slice(0, 500);
 
-  if (body?.action === 'decline') {
-    req.status = 'declined';
-    req.declineReason = (body?.reason || '').toString().trim().slice(0, 500);
-    req.decidedBy = adminName;
-    req.decidedAt = new Date();
+  if (body?.action === 'decline' || body?.action === 'waitlist') {
+    const answer = body.action === 'decline' ? 'declined' : 'waitlist';
+    if (answer === 'waitlist' && req.status === 'waitlist') {
+      return Response.json({ error: 'This request is already on the waitlist.' }, { status: 409 });
+    }
+    // The class may be gone by now; the answer still stands without its name.
+    const cls = await Class.findById(req.classId).select('name').lean();
+
+    if (answer === 'declined') {
+      req.status = 'declined';
+      req.declineReason = reason;
+      req.decidedBy = adminName;
+      req.decidedAt = new Date();
+    } else {
+      req.status = 'waitlist';
+      req.waitlistNote = reason;
+      req.waitlistedAt = new Date();
+    }
     await req.save();
-    return Response.json({ ok: true, status: 'declined' });
+
+    // Best-effort, like the approval mail below: the answer is already saved.
+    let emailed = false;
+    if (notify) {
+      try {
+        const family = await familyRecipients(req.userId);
+        if (family.emails.length) {
+          await sendSeatRequestAnswered({
+            to: family.emails,
+            parentName: family.greeting,
+            studentName: req.studentName,
+            className: cls?.name || 'the class',
+            answer,
+            message: reason,
+            siteUrl: process.env.SITE_URL || 'https://www.dotorischool.org',
+          });
+          emailed = true;
+        }
+      } catch (err) {
+        console.error(`Seat request ${answer} email failed`, id, err?.message || err);
+      }
+    }
+    return Response.json({ ok: true, status: answer, notify, emailed });
   }
 
   if (body?.action !== 'approve') {
@@ -88,8 +129,6 @@ export async function PATCH(request, { params }) {
 
   // markPaid means the money already arrived offline, so no bill is raised.
   const markPaid = body?.markPaid === true;
-  const fromFamily = (req.source || 'tutor') === 'family';
-  const notify = typeof body?.notify === 'boolean' ? body.notify : fromFamily;
 
   const enrollment = await Enrollment.create({
     userId: req.userId,

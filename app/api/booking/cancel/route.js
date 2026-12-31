@@ -13,12 +13,21 @@ export const dynamic = 'force-dynamic';
 // least 12 hours before the session starts.
 const REFUND_CUTOFF_MS = 12 * 60 * 60 * 1000;
 
+const creditIdsOf = (booking) =>
+  booking.creditIds?.length ? booking.creditIds : booking.creditId ? [booking.creditId] : [];
+
+// A cancellation inside the window that keeps the credits the booking used. A
+// session that used none (a free assessment, or one settled offline) has
+// nothing to keep, so it is never "late".
+const isLateCancel = (booking) =>
+  booking.startAt.getTime() - Date.now() < REFUND_CUTOFF_MS && creditIdsOf(booking).length > 0;
+
 // Refund every credit the booking consumed (2 for a private session, 1 for a
 // normal one). Falls back to the legacy single creditId for old bookings.
 async function refundIfDue(booking) {
   const refundable = booking.startAt.getTime() - Date.now() >= REFUND_CUTOFF_MS;
   if (!refundable) return false;
-  const ids = booking.creditIds?.length ? booking.creditIds : booking.creditId ? [booking.creditId] : [];
+  const ids = creditIdsOf(booking);
   if (!ids.length) return false;
   await Promise.all(ids.map((id) => SessionCredit.findByIdAndUpdate(id, { $inc: { remainingSessions: 1 } })));
   return true;
@@ -59,6 +68,7 @@ export async function POST(request) {
       let refunded = 0;
       for (const b of future) {
         b.status = 'cancelled';
+        b.lateCancel = isLateCancel(b);
         await b.save();
         if (await refundIfDue(b)) refunded += 1;
       }
@@ -84,6 +94,7 @@ export async function POST(request) {
     }
 
     booking.status = 'cancelled';
+    booking.lateCancel = isLateCancel(booking);
     await booking.save();
     const refunded = await refundIfDue(booking);
 

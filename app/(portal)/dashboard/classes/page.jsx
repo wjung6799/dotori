@@ -9,6 +9,8 @@ import Link from 'next/link';
 // the invoice (emailed, and waiting under Billing). Nothing on this page charges
 // anyone. A family can only ask while the office has the class's term open for
 // registration (set per term at /admin/classes); the server enforces that.
+// A group class that is full can still be asked for: the request goes on the
+// class's waitlist and the school writes when a seat opens.
 // The private and semi-private classes listed here are quarter-long classes the
 // school assigns, requested like any other. Sessions bought with credits are a
 // separate thing, booked at /dashboard/booking.
@@ -35,6 +37,10 @@ const quarterLabel = (q) => {
 
 // Profile names are saved untrimmed, while the server compares trimmed ones.
 const clean = (s) => String(s || '').trim();
+
+// A request the school has not closed yet: waiting for an answer, or waiting
+// for a seat.
+const isLive = (r) => r.status === 'pending' || r.status === 'waitlist';
 
 // Registration dates arrive as plain "YYYY-MM-DD" days at the school. Reading
 // them as UTC midnight and formatting in UTC keeps a family in another time
@@ -153,7 +159,7 @@ export default function ClassesPage() {
   const takenFor = (classId) => {
     const taken = new Set();
     for (const en of enrollments) if (classIdOf(en) === classId) taken.add(clean(en.studentName));
-    for (const r of requests) if (r.status === 'pending' && r.classId === classId) taken.add(clean(r.studentName));
+    for (const r of requests) if (isLive(r) && r.classId === classId) taken.add(clean(r.studentName));
     return taken;
   };
 
@@ -166,7 +172,7 @@ export default function ClassesPage() {
     const key = `${clean(r.studentName)}|${r.classId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (r.status === 'pending' || r.status === 'declined') openRequests.push(r);
+    if (isLive(r) || r.status === 'declined') openRequests.push(r);
   }
 
   const regStateOf = (q) => windows[q]?.state || 'unset';
@@ -234,7 +240,10 @@ export default function ClassesPage() {
         closeForm();
         setMsg({
           type: 'ok',
-          text: "Request sent. The school will review it and email you when the seat is confirmed. The invoice comes separately.",
+          text:
+            data.status === 'waitlist'
+              ? `${formStudent} is on the waitlist for ${c.name}. The school will email you if a seat opens. Nothing is billed while you wait.`
+              : "Request sent. The school will review it and email you when the seat is confirmed. The invoice comes separately.",
         });
         loadRequests();
         // The confirmation sits at the top of the page, usually off-screen from
@@ -263,7 +272,13 @@ export default function ClassesPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setMsg({ type: 'ok', text: `Withdrawn. ${r.studentName}'s request for ${r.className} is cancelled.` });
+        setMsg({
+          type: 'ok',
+          text:
+            r.status === 'waitlist'
+              ? `${r.studentName} is off the waitlist for ${r.className}.`
+              : `Withdrawn. ${r.studentName}'s request for ${r.className} is cancelled.`,
+        });
       } else {
         // A 404 usually means the school decided it in the meantime.
         setMsg({ type: 'err', text: data.error || 'Could not withdraw that request.' });
@@ -285,7 +300,7 @@ export default function ClassesPage() {
             Your students&rsquo; classes, and what&rsquo;s running this term.
           </p>
         </div>
-        <Link href="/contact" className="btn btn-ghost">
+        <Link href="/dashboard/messages" className="btn btn-ghost">
           Ask about a class
         </Link>
       </div>
@@ -354,20 +369,37 @@ export default function ClassesPage() {
                   {r.status === 'declined' && r.declineReason ? (
                     <div className="meta small">From the school: {r.declineReason}</div>
                   ) : null}
+                  {r.status === 'waitlist' ? (
+                    <div className="meta small">
+                      {r.waitlistNote
+                        ? `From the school: ${r.waitlistNote}`
+                        : 'The school will email you if a seat opens.'}
+                    </div>
+                  ) : null}
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span className={`pill nowrap ${r.status === 'pending' ? 'warn' : 'mute'}`}>
-                    {r.status === 'pending' ? 'Waiting for the school' : 'Not placed'}
+                  <span
+                    className={`pill nowrap ${r.status === 'pending' ? 'warn' : r.status === 'waitlist' ? 'info' : 'mute'}`}
+                  >
+                    {r.status === 'pending'
+                      ? 'Waiting for the school'
+                      : r.status === 'waitlist'
+                        ? 'On the waitlist'
+                        : 'Not placed'}
                   </span>
                   {/* An instructor's proposal is theirs to withdraw, not ours. */}
-                  {r.status === 'pending' && r.source === 'family' ? (
+                  {isLive(r) && r.source === 'family' ? (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       disabled={withdrawingId === r.id}
                       onClick={() => withdraw(r)}
                     >
-                      {withdrawingId === r.id ? 'Withdrawing…' : 'Withdraw'}
+                      {withdrawingId === r.id
+                        ? 'Withdrawing…'
+                        : r.status === 'waitlist'
+                          ? 'Leave the waitlist'
+                          : 'Withdraw'}
                     </button>
                   ) : null}
                 </span>
@@ -384,7 +416,8 @@ export default function ClassesPage() {
         </div>
 
         <p className="muted small" style={{ marginTop: 0 }}>
-          See a class that looks right for your child? Request a seat here.
+          See a class that looks right for your child? Request a seat here, or join the waitlist
+          of a class that is full.
           {regNotes.length ? ` ${regNotes.join(' ')}` : null} The school checks that
           the level fits and confirms the seat; the invoice then arrives by email and in{' '}
           <Link href="/dashboard/billing">Billing</Link>. Not sure which level?{' '}
@@ -434,11 +467,16 @@ export default function ClassesPage() {
                       : reg === 'closed'
                         ? 'Registration closed'
                         : 'Registration not open yet';
-                  // While it is open: no button when the class is full, when the
-                  // profile could not be read, or when every student is already
-                  // in or waiting.
+                  // While it is open: no button when the profile could not be
+                  // read, or when every student is already in or waiting. A full
+                  // group class offers its waitlist instead of a seat; a full
+                  // private slot offers nothing, because the school assigns those.
+                  const waitlistOnly = full && !isPrivate;
                   const canRequest =
-                    reg === 'open' && !full && students !== null && (noStudents || available.length > 0);
+                    reg === 'open' &&
+                    (!full || waitlistOnly) &&
+                    students !== null &&
+                    (noStudents || available.length > 0);
                   const isOpen = openId === id;
                   return (
                     <div
@@ -499,7 +537,7 @@ export default function ClassesPage() {
                             className="btn btn-ghost btn-sm"
                             onClick={() => openForm(id, available)}
                           >
-                            Request a seat
+                            {waitlistOnly ? 'Join the waitlist' : 'Request a seat'}
                           </button>
                         ) : null}
                       </div>
@@ -509,7 +547,7 @@ export default function ClassesPage() {
                           <div style={{ marginTop: '0.8rem' }}>
                             <p className="small" style={{ margin: '0 0 0.5rem' }}>
                               Add your child under <Link href="/dashboard/students">My students</Link>{' '}
-                              first, then come back to request the seat.
+                              first, then come back to {waitlistOnly ? 'join the waitlist' : 'request the seat'}.
                             </p>
                             <button type="button" className="btn btn-ghost btn-sm" onClick={closeForm}>
                               Cancel
@@ -517,6 +555,12 @@ export default function ClassesPage() {
                           </div>
                         ) : (
                           <form onSubmit={(e) => submitRequest(e, c)} style={{ marginTop: '0.8rem' }}>
+                            {waitlistOnly ? (
+                              <p className="small" style={{ margin: '0 0 0.6rem', color: 'var(--ink-2)' }}>
+                                This class is full. Join the waitlist and the school will email you
+                                if a seat opens. Nothing is billed while you wait.
+                              </p>
+                            ) : null}
                             <div className="field">
                               <label htmlFor={`rq-student-${id}`}>Student</label>
                               <select
@@ -549,7 +593,7 @@ export default function ClassesPage() {
                             {formError ? <div className="notice err">{formError}</div> : null}
                             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                               <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !formStudent}>
-                                {busy ? 'Sending…' : 'Send request'}
+                                {busy ? 'Sending…' : waitlistOnly ? 'Join the waitlist' : 'Send request'}
                               </button>
                               <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={closeForm}>
                                 Cancel

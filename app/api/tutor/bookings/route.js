@@ -27,7 +27,7 @@ export async function GET(request) {
   const now = new Date();
   const bookings = await Booking.find(
     past
-      ? { tutorId: tutor._id, status: { $in: ['scheduled', 'completed'] }, startAt: { $lt: now } }
+      ? { tutorId: tutor._id, status: { $in: ['scheduled', 'completed', 'no_show'] }, startAt: { $lt: now } }
       : { tutorId: tutor._id, status: 'scheduled', startAt: { $gte: now } },
   )
     .populate('userId', 'firstName lastName email name students')

@@ -13,7 +13,7 @@ import { ASSESSMENT_CC, sendBookingConfirmation, sendTutorBookingAlert } from '@
 export const dynamic = 'force-dynamic';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const HOLDS_SEAT = ['scheduled', 'completed'];
+const HOLDS_SEAT = ['scheduled', 'completed', 'no_show'];
 
 // attemptBooking failure code → HTTP status. No 'no_credit' here: a diagnostic
 // never consumes a credit (consumeCredit:false).

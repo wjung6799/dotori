@@ -14,6 +14,7 @@ import {
 
 const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const FETCH_DAYS = 56; // 8 weeks of availability fetched up front
+const EARLIER_SHOWN = 12; // past and cancelled sessions listed at the bottom
 
 const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -200,6 +201,11 @@ export default function BookingPage() {
   const upcoming = (me?.bookings || [])
     .filter((b) => b.status === 'scheduled' && new Date(b.startAt) >= new Date())
     .sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
+  // What already happened or was called off, newest first (the API's order).
+  // A session that is past and still 'scheduled' simply took place.
+  const earlier = (me?.bookings || [])
+    .filter((b) => b.status !== 'scheduled' || new Date(b.startAt) < new Date())
+    .slice(0, EARLIER_SHOWN);
   const recurringSeries = me?.recurring || [];
   const selectedTutor = tutors.find((t) => t._id === tutorId);
 
@@ -681,8 +687,52 @@ export default function BookingPage() {
           Cancel at least 12 hours ahead and the session credit goes back to your balance.
         </p>
       </div>
+
+      {/* Earlier sessions: what was held, missed or cancelled, and whether it cost a credit. */}
+      {earlier.length > 0 ? (
+        <div className="card">
+          <div className="card-head">
+            <h2>Earlier and cancelled sessions</h2>
+          </div>
+          <div className="stack">
+            {earlier.map((b) => {
+              const o = outcomeOf(b);
+              return (
+                <div className="row" key={b._id}>
+                  <div className="main">
+                    <div className="strong">
+                      <LocalTime iso={b.startAt} />
+                      <SessionTypePill session={b.session} style={{ marginLeft: '0.5rem' }} />
+                    </div>
+                    <div className="meta">
+                      {b.studentName} · {b.tutorId?.name || 'Tutor'}
+                    </div>
+                    {o.note ? <div className="meta small">{o.note}</div> : null}
+                  </div>
+                  <span className={`pill nowrap ${o.cls}`}>{o.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </>
   );
+}
+
+// What became of a session that is no longer ahead, and what that meant for
+// the family's credits.
+function outcomeOf(b) {
+  const usedCredit = Boolean(b.creditIds?.length || b.creditId);
+  if (b.status === 'no_show') {
+    return { cls: 'err', text: 'No-show', note: usedCredit ? 'Counted as a used session.' : '' };
+  }
+  if (b.status === 'cancelled') {
+    return b.lateCancel
+      ? { cls: 'warn', text: 'Late cancel', note: 'Cancelled less than 12 hours ahead, so it counted as a used session.' }
+      : { cls: 'mute', text: 'Cancelled', note: '' };
+  }
+  return { cls: 'ok', text: 'Completed', note: '' };
 }
 
 /* One-off styles with no portal.css equivalent (calendar cells, modal chrome). */
