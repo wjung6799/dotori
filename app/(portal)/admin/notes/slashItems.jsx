@@ -58,7 +58,7 @@ export function slashItems(editor, actions, query) {
       item('Picture', Picture, 'Add', ['image', 'photo', '사진', '이미지', '그림'], actions.image),
       item('File', FileUp, 'Add', ['attachment', 'pdf', '파일', '첨부'], actions.file),
       item(
-        'New note inside this one',
+        'New page inside this one',
         Page,
         'Add',
         ['subpage', 'child', 'page', '하위', '새 노트', '페이지'],

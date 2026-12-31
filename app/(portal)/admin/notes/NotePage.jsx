@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ago, api } from '@/components/workspace/api';
 import { dashboardNames } from '@/components/workspace/dashboard/names';
-import { ChevronLeft, Close, Copy, Dots, History, Sparkle, Star, Wide } from '@/components/workspace/icons';
+import { Close, Copy, Dots, History, Sparkle, Star, Wide } from '@/components/workspace/icons';
 import { attempt, cx, Menu, toast, useTabTitle } from '@/components/workspace/ui';
 import { blocksToMarkdown } from '@/lib/workspace/markdown';
 import HistoryDialog from './HistoryDialog';
 import { useNoteActions } from './noteActions';
 import NoteHeading from './NoteHeading';
+import { ShowSidebar } from '../../desk/useDesk';
 import { useNotes } from './NotesShell';
 
 const Editor = dynamic(() => import('./Editor'), { ssr: false, loading: () => <Waiting /> });
@@ -156,9 +157,7 @@ export default function NotePage({ id }) {
   return (
     <>
       <div className="note-bar">
-        <Link href="/admin/notes" className="icon-btn all" aria-label="All notes">
-          <ChevronLeft />
-        </Link>
+        <ShowSidebar />
         <ol className="crumbs" aria-label="Where this note is">
           {crumbs.map((n) => (
             <li key={n.id}>

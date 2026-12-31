@@ -21,7 +21,12 @@ function useRead(path, again) {
 
 export function InquiriesView() {
   const { inquiries, setInquiries } = useSite();
-  const [found, load] = useRead('website/inquiries', inquiries);
+  return <Inquiries waiting={inquiries} onWaiting={setInquiries} />;
+}
+
+/** `onWaiting` hears how the number of open ones changes. Needs no website around it. */
+export function Inquiries({ waiting, onWaiting, Title = 'h2' }) {
+  const [found, load] = useRead('website/inquiries', waiting);
   const [all, setAll] = useState(false);
   const [sure, setSure] = useSure();
   if (!found) return <p className="st-empty">Loading…</p>;
@@ -30,14 +35,14 @@ export function InquiriesView() {
     const done = await act(() =>
       api(`website/inquiries/${i.id}`, { method: 'PATCH', body: { done: !i.doneAt } }),
     );
-    if (done) setInquiries((n) => Math.max(0, n + (i.doneAt ? 1 : -1)));
+    if (done) onWaiting((n) => Math.max(0, n + (i.doneAt ? 1 : -1)));
     void load();
   };
   return (
     <div className="st-table">
       <header>
         <div>
-          <h2>Inquiries</h2>
+          <Title>Inquiries</Title>
           <p className="st-help">
             What families sent through the forms of the website. AI apps cannot see any of it.
           </p>
@@ -80,8 +85,12 @@ export function InquiriesView() {
                 onClick={() => {
                   if (sure !== i.id) return setSure(i.id);
                   setSure(null);
-                  if (!i.doneAt) setInquiries((n) => Math.max(0, n - 1));
-                  return void act(() => api(`website/inquiries/${i.id}`, { method: 'DELETE' })).then(load);
+                  return void act(() => api(`website/inquiries/${i.id}`, { method: 'DELETE' })).then(
+                    (done) => {
+                      if (done && !i.doneAt) onWaiting((n) => Math.max(0, n - 1));
+                      void load();
+                    },
+                  );
                 }}
               >
                 {sure === i.id ? 'Press again to delete' : 'Delete'}

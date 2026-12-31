@@ -3,7 +3,7 @@
 // One submitted enrollment survey, spelled out field by field. Shared by the
 // standalone /admin/surveys viewer and the Families tab\'s expandable rows, so
 // the two can never drift on which fields exist.
-const BROWN = '#6b5b47';
+const BROWN = 'var(--ink-2)';
 
 export const SURVEY_FIELDS = [
   ['studentFullName', 'Student Full Name'],
@@ -32,20 +32,20 @@ export const SURVEY_FIELDS = [
 
 export default function SurveyDetails({ survey }) {
   return (
-    <div style={{ borderTop: '1px solid #f0e9df', padding: '1rem 1.2rem', display: 'grid', gap: '0.5rem' }}>
+    <div style={{ borderTop: '1px solid var(--line-soft)', padding: '1rem 1.2rem', display: 'grid', gap: '0.5rem' }}>
       {SURVEY_FIELDS.map(([key, label]) => {
         const raw = survey[key];
         const value = Array.isArray(raw) ? raw.join(', ') : raw;
         if (!value) return null;
         return (
           <div key={key} style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '0.75rem', fontSize: '0.9rem' }}>
-            <span style={{ color: '#9b8b77', fontWeight: 600 }}>{label}</span>
+            <span style={{ color: 'var(--ink-3)', fontWeight: 600 }}>{label}</span>
             <span style={{ color: BROWN, whiteSpace: 'pre-wrap' }}>{value}</span>
           </div>
         );
       })}
       <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '0.75rem', fontSize: '0.9rem' }}>
-        <span style={{ color: '#9b8b77', fontWeight: 600 }}>Consents</span>
+        <span style={{ color: 'var(--ink-3)', fontWeight: 600 }}>Consents</span>
         <span style={{ color: BROWN }}>
           Personal info ✓ · Liability waiver ✓ · Handbook ✓ · Media release: {survey.mediaRelease === 'agree' ? 'agreed' : 'declined'}
         </span>

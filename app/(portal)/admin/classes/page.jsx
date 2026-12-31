@@ -4,7 +4,7 @@ import CatalogEditor from './CatalogEditor';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Class catalog' };
+export const metadata = { title: 'Classes' };
 
 // The class catalog is where a term actually gets built: names, schedules and —
 // the part that matters for the family portal — prices. A class left at $0

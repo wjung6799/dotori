@@ -36,7 +36,7 @@ function gradeLabel(g) {
 export default async function OverviewPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login?callbackUrl=/dashboard');
-  if (user.role === 'admin') redirect('/admin/classes');
+  if (user.role === 'admin') redirect('/admin/office');
   if (user.role === 'tutor') redirect('/tutor');
 
   await dbConnect();

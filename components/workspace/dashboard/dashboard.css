@@ -106,9 +106,9 @@ p.dash-more { display: flex; gap: 0.9rem; margin: 0.6rem 0 0; font-size: 0.84rem
 .dash-tile .change.bad { color: var(--err); }
 
 button.dash-tile { cursor: pointer; transition: border-color 0.12s, background 0.12s; }
-button.dash-tile:hover { border-color: #d5c8b6; background: var(--surface-2); }
+button.dash-tile:hover { border-color: var(--line-strong); background: var(--surface-2); }
 
-.dash-progress { height: 8px; margin-top: 0.5rem; border-radius: 4px; background: #f1e6d3; overflow: hidden; }
+.dash-progress { height: 8px; margin-top: 0.5rem; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
 .dash-progress > span { display: block; height: 100%; border-radius: 4px; background: #a8741a; }
 
 /* Tables ----------------------------------------------------------------- */
@@ -122,8 +122,8 @@ button.dash-tile:hover { border-color: #d5c8b6; background: var(--surface-2); }
     background:
         linear-gradient(90deg, var(--surface) 40%, transparent) left / 2rem 100% no-repeat local,
         linear-gradient(-90deg, var(--surface) 40%, transparent) right / 2rem 100% no-repeat local,
-        linear-gradient(90deg, rgba(74, 60, 40, 0.2), transparent) left / 0.6rem 100% no-repeat,
-        linear-gradient(-90deg, rgba(74, 60, 40, 0.2), transparent) right / 0.6rem 100% no-repeat;
+        linear-gradient(90deg, rgb(44 43 40 / 0.16), transparent) left / 0.6rem 100% no-repeat,
+        linear-gradient(-90deg, rgb(44 43 40 / 0.16), transparent) right / 0.6rem 100% no-repeat;
 }
 
 table.data.dash-table { min-width: 0; }
@@ -230,7 +230,7 @@ table.data.dash-table :is(th, td):last-child { padding-right: 0.35rem; }
 .dash-plot svg text.num { font-variant-numeric: tabular-nums; }
 .dash-plot svg text.value { fill: var(--ink); pointer-events: none; }
 .dash-plot svg .rule { stroke: var(--line-soft); shape-rendering: crispEdges; }
-.dash-plot svg .base { stroke: #d6cbbb; shape-rendering: crispEdges; }
+.dash-plot svg .base { stroke: var(--line-strong); shape-rendering: crispEdges; }
 .dash-plot svg .cross { stroke: var(--ink-3); shape-rendering: crispEdges; }
 .dash-plot svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dash-plot svg .dot { stroke: var(--surface); stroke-width: 2; }
@@ -253,7 +253,7 @@ table.data.dash-table :is(th, td):last-child { padding-right: 0.35rem; }
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--surface);
-    box-shadow: 0 6px 20px rgba(74, 60, 40, 0.16);
+    box-shadow: var(--pop);
     font-size: 0.8rem;
     line-height: 1.45;
     pointer-events: none;

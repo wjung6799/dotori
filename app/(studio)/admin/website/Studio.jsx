@@ -48,9 +48,9 @@ const PANELS = {
 const PREVIEW = '/admin/website/preview';
 const at = (path) => (path === '/' ? '' : encodePath(path));
 
-export default function Studio({ initial }) {
+export default function Studio({ initial, start }) {
   return (
-    <SiteProvider initial={initial}>
+    <SiteProvider initial={initial} start={start}>
       <Screen />
     </SiteProvider>
   );
@@ -149,7 +149,7 @@ function Screen() {
     <div className="studio" data-tab={tab}>
       <header className="st-top">
         <Link
-          href="/admin/classes"
+          href="/admin/office"
           className="icon-btn"
           aria-label="Back to the console"
           title="Back to the console"

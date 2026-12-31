@@ -620,7 +620,7 @@ export default function CatalogEditor() {
     <>
       <div className="page-head">
         <div>
-          <h1>Class catalog</h1>
+          <h1>Classes</h1>
           <p className="lede">
             Build a term, set tuition, and open it for enrollment in the family portal.
           </p>
@@ -1155,7 +1155,7 @@ export default function CatalogEditor() {
                 marginBottom: '0.9rem',
                 padding: '0.6rem 0.8rem',
                 borderRadius: 10,
-                background: pub.hidden ? '#fdf3e4' : '#f3f7ef',
+                background: pub.hidden ? 'var(--warn-bg)' : 'var(--ok-bg)',
               }}
             >
               <span className="small" style={{ flex: '1 1 240px' }}>

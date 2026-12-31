@@ -27,8 +27,9 @@ export function useTabTitle(name) {
 /**
  * A button that opens a menu. `items` holds { label, icon, onSelect, danger, disabled, checked } or
  * the word 'line'. The menu is drawn on top of the page, so a scrolling sidebar cannot cut it off.
+ * `align`: the side of the button it lines up with.
  */
-export function Menu({ label, items, children, className = 'icon-btn', title }) {
+export function Menu({ label, items, children, className = 'icon-btn', title, align = 'right' }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const button = useRef(null);
@@ -44,11 +45,12 @@ export function Menu({ label, items, children, className = 'icon-btn', title }) 
     if (!open || !list.current || !button.current) return;
     const at = button.current.getBoundingClientRect();
     const size = list.current.getBoundingClientRect();
-    const left = Math.max(8, Math.min(at.right - size.width, window.innerWidth - size.width - 8));
+    const wanted = align === 'left' ? at.left : at.right - size.width;
+    const left = Math.max(8, Math.min(wanted, window.innerWidth - size.width - 8));
     const below = at.bottom + 4;
     const top = below + size.height > window.innerHeight - 8 ? Math.max(8, at.top - size.height - 4) : below;
     setPlace({ left, top });
-  }, [open]);
+  }, [open, align]);
   // Only now: something that is still hidden cannot take the focus.
   useLayoutEffect(() => {
     if (place) list.current?.querySelector('[role^="menuitem"]:not(:disabled)')?.focus();

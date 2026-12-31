@@ -25,7 +25,7 @@ export default function AdminWaitlistPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Waitlist</h1>
+          <h1>1:1 waitlist</h1>
           <p className="lede">Families waiting for a 1:1 seat — oldest first, which is queue order.</p>
         </div>
       </div>

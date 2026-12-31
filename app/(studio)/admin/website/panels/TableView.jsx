@@ -31,7 +31,7 @@ const useTable = (id) => useSite().site.draft.tables.find((t) => t.id === id);
 const NEW_ROW = 'New row';
 
 /** The rows of a table, in the middle of the screen. A click opens one beside it. */
-export function TableView({ id, row: open }) {
+export function TableView({ id, row: open, Title = 'h2' }) {
   const { site, change, show } = useSite();
   const table = useTable(id);
   if (!table) return <p className="st-empty">This table is gone.</p>;
@@ -56,7 +56,7 @@ export function TableView({ id, row: open }) {
     <div className="st-table">
       <header>
         <div>
-          <h2>{table.name}</h2>
+          <Title>{table.name}</Title>
           <p className="st-help">
             {table.about || 'Click a row to change it. Visitors see it after you publish.'}
           </p>
@@ -91,7 +91,7 @@ export function TableView({ id, row: open }) {
                 {table.columns.map((c, i) => (
                   <td key={c.id}>
                     {i ? (
-                      inWords(c, row.cells[c.id])
+                      <div className="st-cell">{inWords(c, row.cells[c.id])}</div>
                     ) : (
                       <button type="button">
                         {inWords(c, row.cells[c.id])}

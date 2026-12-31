@@ -33,7 +33,7 @@ const NAV_LINKS = [
 // destination rather than the contents ("To Dashboard", not "My Account") so it
 // reads as a door back into the console.
 function portalHome(role) {
-  if (role === 'admin') return { href: '/admin/classes', label: 'To Admin' };
+  if (role === 'admin') return { href: '/admin/office', label: 'To Admin' };
   if (role === 'tutor') return { href: '/tutor', label: 'To Dashboard' };
   return { href: '/dashboard', label: 'To Dashboard' };
 }

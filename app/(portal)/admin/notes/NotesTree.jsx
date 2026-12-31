@@ -1,123 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ago, api } from '@/components/workspace/api';
-import { ChevronRight, Close, Dots, Plus, Search, Sparkle, Trash } from '@/components/workspace/icons';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ago } from '@/components/workspace/api';
+import { ChevronRight, Dots, Plus, Sparkle } from '@/components/workspace/icons';
 import { cx, Menu } from '@/components/workspace/ui';
 import { useNoteActions } from './noteActions';
 import { useNotes } from './NotesShell';
 
 const OPEN_KEY = 'dotori:notes:open';
 
-/** The pane on the left: search, starred notes, the tree and the trash. */
-export default function NotesTree({ openId, problem }) {
-  const { notes, loading, create, openTrash, reload } = useNotes();
-  const [query, setQuery] = useState('');
-  const field = useRef(null);
-
-  // Ctrl/⌘ K, as in most programs.
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        // In the editor the same keys make a link out of selected words.
-        if (!window.getSelection()?.isCollapsed && e.target.closest?.('.note-editor')) return;
-        e.preventDefault();
-        field.current?.focus();
-        field.current?.select();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const starred = notes.filter((n) => n.starred);
-  return (
-    <nav className="notes-tree" aria-label="Notes">
-      <div className="notes-tree-head">
-        <Link href="/admin/notes" className="home">
-          Notes
-        </Link>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="New note"
-          title="New note"
-          onClick={() => create()}
-        >
-          <Plus />
-        </button>
-      </div>
-      <div className="notes-search">
-        <Search size={15} />
-        <input
-          ref={field}
-          type="text"
-          inputMode="search"
-          placeholder="Search notes"
-          aria-label="Search notes"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setQuery('');
-              e.currentTarget.blur();
-            }
-          }}
-        />
-        {query ? (
-          <button
-            type="button"
-            className="icon-btn small"
-            aria-label="Clear search"
-            onClick={() => setQuery('')}
-          >
-            <Close size={13} />
-          </button>
-        ) : null}
-      </div>
-      <div className="notes-tree-body">
-        {query.trim() ? (
-          <Results query={query} openId={openId} onOpen={() => setQuery('')} />
-        ) : (
-          <>
-            {starred.length ? (
-              <section>
-                <h2>Starred</h2>
-                <ul>
-                  {starred.map((note) => (
-                    <li key={note.id}>
-                      <div className={cx('note-row plain', note.id === openId && 'on')}>
-                        <NoteName note={note} openId={openId} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {starred.length ? <h2>All notes</h2> : null}
-            {problem && loading ? (
-              <p className="notes-tree-say">
-                {problem.message}{' '}
-                <button type="button" className="linkish" onClick={() => void reload()}>
-                  Try again
-                </button>
-              </p>
-            ) : null}
-            {!loading && !notes.length ? <p className="notes-tree-say">No notes yet.</p> : null}
-            <Tree openId={openId} />
-          </>
-        )}
-      </div>
-      <button type="button" className="notes-trash" onClick={openTrash}>
-        <Trash size={15} /> Trash
-      </button>
-    </nav>
-  );
-}
-
-function NoteName({ note, openId, ...props }) {
+export function NoteName({ note, openId, ...props }) {
   return (
     <Link
       href={`/admin/notes/${note.id}`}
@@ -134,7 +27,8 @@ function NoteName({ note, openId, ...props }) {
   );
 }
 
-function Tree({ openId }) {
+/** The notes as they lie in each other. They can be dragged, and each has a menu. */
+export function NoteTree({ openId }) {
   const { byId, childrenOf, create, move } = useNotes();
   const actionsFor = useNoteActions();
   const [open, setOpen] = useState(() => new Set());
@@ -242,7 +136,7 @@ function Tree({ openId }) {
                   tabIndex={inside.length ? 0 : -1}
                   onClick={() => change((set) => (isOpen ? set.delete(note.id) : set.add(note.id)))}
                 >
-                  <ChevronRight size={14} />
+                  <ChevronRight size={17} />
                 </button>
                 <NoteName
                   note={note}
@@ -265,8 +159,8 @@ function Tree({ openId }) {
                   <button
                     type="button"
                     className="icon-btn small"
-                    aria-label={`New note inside ${title}`}
-                    title="New note inside"
+                    aria-label={`New page inside ${title}`}
+                    title="New page inside"
                     onClick={() => {
                       change((set) => set.add(note.id));
                       void create({ parentId: note.id });
@@ -284,59 +178,6 @@ function Tree({ openId }) {
     );
   };
   return branch(null, 0);
-}
-
-function Results({ query, openId, onOpen }) {
-  const router = useRouter();
-  const [results, setResults] = useState(null);
-  const [failed, setFailed] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const found = await api(`notes/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-        setResults(found.results);
-        setFailed('');
-      } catch (error) {
-        if (!controller.signal.aborted) setFailed(error.message);
-      }
-    }, 180);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query]);
-  if (failed) return <p className="notes-tree-say">{failed}</p>;
-  if (!results) return <p className="notes-tree-say">Searching…</p>;
-  if (!results.length) return <p className="notes-tree-say">Nothing found for “{query.trim()}”.</p>;
-  return (
-    <ul className="notes-results" aria-label="Search results">
-      {results.map((note) => (
-        <li key={note.id}>
-          <Link
-            href={`/admin/notes/${note.id}`}
-            prefetch={false}
-            aria-current={note.id === openId ? 'page' : undefined}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey) return;
-              e.preventDefault();
-              router.push(`/admin/notes/${note.id}`);
-              onOpen();
-            }}
-          >
-            <span className="top">
-              <span className="ico" aria-hidden="true">
-                {note.icon || '📄'}
-              </span>
-              <span className="name">{note.title || 'Untitled'}</span>
-            </span>
-            {note.path.length ? <span className="path">{note.path.join(' / ')}</span> : null}
-            {note.snippet ? <span className="snippet">{note.snippet}</span> : null}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** "Ms. Kim, 5 min ago", with a mark when it was an AI. */

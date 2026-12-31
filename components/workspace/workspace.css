@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Pieces shared by the notes, dashboards and AI connections screens. Tokens
-   come from app/(portal)/portal.css, which is always loaded before this.
+   Pieces shared by the screens of the staff console. Tokens come from
+   app/(portal)/portal.css and app/(portal)/desk/desk.css.
    ========================================================================== */
 
 .ws :focus-visible,
@@ -17,6 +17,7 @@
     width: 32px;
     height: 32px;
     flex: none;
+    padding: 0;
     border: 0;
     border-radius: var(--radius-sm);
     background: none;
@@ -42,7 +43,7 @@
 
 .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-.btn.danger { background: var(--surface); color: var(--err); border-color: #ecc9c4; }
+.btn.danger { background: var(--surface); color: var(--err); border-color: var(--line); }
 .btn.danger:hover { background: var(--err-bg); }
 .btn.danger.sure { background: var(--err); color: #fff; border-color: var(--err); }
 
@@ -59,7 +60,7 @@
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--surface);
-    box-shadow: 0 10px 34px rgba(74, 60, 40, 0.18);
+    box-shadow: var(--pop);
 }
 
 .ws-menu-item {
@@ -99,12 +100,12 @@
     border-radius: 14px;
     background: var(--surface);
     color: var(--ink);
-    box-shadow: 0 24px 70px rgba(47, 39, 23, 0.3);
+    box-shadow: 0 24px 70px rgb(44 43 40 / 0.25);
 }
 
 .ws-dialog.sm { width: min(440px, calc(100vw - 24px)); }
 .ws-dialog.lg { width: min(1040px, calc(100vw - 24px)); }
-.ws-dialog::backdrop { background: rgba(47, 39, 23, 0.4); }
+.ws-dialog::backdrop { background: rgb(44 43 40 / 0.32); }
 .ws-dialog-box { display: flex; flex-direction: column; max-height: min(86dvh, 860px); }
 
 .ws-dialog-box > header {
@@ -177,14 +178,14 @@
     max-width: 560px;
     padding: 0.65rem 1rem;
     border-radius: 10px;
-    background: #3d3122;
+    background: #2c2b28;
     color: #fff;
     font-size: 0.9rem;
-    box-shadow: 0 10px 34px rgba(47, 39, 23, 0.35);
+    box-shadow: 0 10px 34px rgb(44 43 40 / 0.3);
     pointer-events: auto;
 }
 
-.ws-toast.err { background: #7d2016; }
+.ws-toast.err { background: #8c2f24; }
 
 .ws-toast a,
 .ws-toast button {
@@ -192,7 +193,7 @@
     border: 0;
     padding: 0.15rem 0.3rem;
     background: none;
-    color: #ffd3b3;
+    color: #bfe0d4;
     font: inherit;
     font-weight: 700;
     text-decoration: underline;

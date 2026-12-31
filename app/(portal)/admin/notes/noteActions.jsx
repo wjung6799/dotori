@@ -18,7 +18,7 @@ export function useNoteActions() {
         icon: <Star filled={listed.starred} />,
         onSelect: () => void star(listed),
       },
-      { label: 'New note inside', icon: <Plus />, onSelect: () => void create({ parentId: note.id }) },
+      { label: 'New page inside', icon: <Plus />, onSelect: () => void create({ parentId: note.id }) },
       { label: 'Duplicate', icon: <Copy />, onSelect: () => void duplicate(note) },
       {
         label: 'Copy link',

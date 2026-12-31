@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 // at a class.
 //
 // Adding an unpaid seat puts its tuition on the family's draft invoice, which
-// waits under Invoices until the office sends it. The wording here says so
+// waits under Bills until the office sends it. The wording here says so
 // before the button is pressed.
 
 const money = (n) =>
@@ -80,7 +80,7 @@ export default function ClassRoster({ cls, onChanged }) {
         text: data.invoice
           ? `${studentName} is enrolled. Invoice ${data.invoice.number} for ${money(
               data.invoice.subtotalCents / 100,
-            )} is waiting under Invoices, not sent yet.`
+            )} is waiting under Bills, not sent yet.`
           : `${studentName} is enrolled. ${data.invoiceNote || ''}`.trim(),
       });
       setStudentName('');
@@ -222,7 +222,7 @@ export default function ClassRoster({ cls, onChanged }) {
             {markPaid
               ? 'The seat is recorded as settled and nothing is billed.'
               : cls.price > 0
-                ? `${money(cls.price)} goes on the family's invoice, which waits under Invoices until you send it.`
+                ? `${money(cls.price)} goes on the family's invoice, which waits under Bills until you send it.`
                 : 'This class has no price, so there will be no invoice. Set tuition above if the family should be billed.'}
           </p>
         </form>

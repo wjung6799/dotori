@@ -1,10 +1,15 @@
 import './portal.css';
+import '@/components/workspace/workspace.css';
+import './desk/desk.css';
 import { auth } from '@/auth';
 import Providers from '@/components/Providers';
 import dbConnect from '@/lib/db';
 import Booking from '@/lib/models/Booking';
 import SessionCredit from '@/lib/models/SessionCredit';
 import User from '@/lib/models/User';
+import { getAdminUser } from '@/lib/auth-helpers';
+import { getDesk } from '@/lib/workspace/desk';
+import DeskShell from './desk/DeskShell';
 import PortalShell from './PortalShell';
 
 // Whether a family books sessions with credits at all: they hold a credit they can still
@@ -34,6 +39,17 @@ async function booksSessions(signedInId) {
   }
 }
 
+// What the sidebar of the staff console lists. It asks for it again by itself.
+async function deskOf() {
+  try {
+    const admin = await getAdminUser();
+    return admin && (await getDesk({ userId: admin._id }));
+  } catch (err) {
+    console.error('Staff console: could not list what is in the sidebar', err);
+    return null;
+  }
+}
+
 // Root layout for the family portal. This is a SEPARATE root layout from
 // app/(site)/layout.jsx — its own <html>/<body> and its own stylesheet — so the
 // portal shares no chrome and no css with the marketing site. That separation is
@@ -52,15 +68,28 @@ export const metadata = {
 export default async function PortalLayout({ children }) {
   const session = await auth();
   const user = session?.user ?? null;
+  const isOffice = user?.role === 'admin';
   const canBook = user?.role === 'family' ? await booksSessions(user.id) : false;
 
   return (
     <html lang="en">
       {/* suppressHydrationWarning: browser extensions inject attributes into
           <body> before React hydrates; ignore that mismatch. */}
-      <body suppressHydrationWarning>
+      <body className={isOffice ? 'desk' : undefined} suppressHydrationWarning>
         <Providers>
-          <PortalShell user={user} canBook={canBook}>{children}</PortalShell>
+          {isOffice ? (
+            <DeskShell
+              me={{ id: String(user.id), name: user.name || user.email }}
+              email={user.email}
+              initial={await deskOf()}
+            >
+              {children}
+            </DeskShell>
+          ) : (
+            <PortalShell user={user} canBook={canBook}>
+              {children}
+            </PortalShell>
+          )}
         </Providers>
       </body>
     </html>

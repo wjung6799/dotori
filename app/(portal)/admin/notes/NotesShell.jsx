@@ -1,15 +1,14 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/components/workspace/api';
-import { attempt, cx, toast, Toaster } from '@/components/workspace/ui';
-import NotesTree from './NotesTree';
+import { attempt, toast } from '@/components/workspace/ui';
 import { PickNote } from './Pickers';
 import TrashDialog from './TrashDialog';
 
-// The list of notes, shared by the tree, the open note and the pickers, and kept fresh: another
-// person or an AI may be working in the same notes.
+// The list of notes, shared by the sidebar of the console, the open note and the pickers, and kept
+// fresh: another person or an AI may be working in the same notes.
 
 const NotesContext = createContext(null);
 export const useNotes = () => useContext(NotesContext);
@@ -18,8 +17,8 @@ const BUSY_FOR = 2 * 60_000; // after the last click or key press
 const OFTEN = 4_000;
 const SELDOM = 20_000;
 
-export default function NotesShell({ me, children }) {
-  const { id: openId = null } = useParams();
+export function NotesProvider({ me, children }) {
+  const openId = /^\/admin\/notes\/([^/]+)/.exec(usePathname())?.[1] ?? null;
   const router = useRouter();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -45,11 +44,9 @@ export default function NotesShell({ me, children }) {
     }
   }, []);
   useEffect(() => void reload(), [reload]);
-  // The editor is the largest part of this screen. Fetched early, it is there when a note opens.
-  useEffect(() => void import('./Editor').catch(() => {}), []);
 
-  // Ask often while somebody is working here, seldom when the window just stands open, and not at
-  // all when it is hidden.
+  // Ask often while somebody is working in a note, seldom on other screens or when the window just
+  // stands open, and not at all when it is hidden.
   useEffect(() => {
     let timer;
     let stopped = false;
@@ -68,7 +65,8 @@ export default function NotesShell({ me, children }) {
         if (error.code === 'signed_out') return;
       }
       clearTimeout(timer);
-      if (!stopped) timer = setTimeout(ask, Date.now() - lastActive < BUSY_FOR ? OFTEN : SELDOM);
+      const busy = openId && Date.now() - lastActive < BUSY_FOR;
+      if (!stopped) timer = setTimeout(ask, busy ? OFTEN : SELDOM);
     };
     const active = () => {
       const was = lastActive;
@@ -80,7 +78,7 @@ export default function NotesShell({ me, children }) {
       lastActive = Date.now();
       void ask();
     };
-    timer = setTimeout(ask, OFTEN);
+    timer = setTimeout(ask, openId ? OFTEN : SELDOM);
     window.addEventListener('pointerdown', active);
     window.addEventListener('keydown', active);
     window.addEventListener('focus', back);
@@ -205,6 +203,8 @@ export default function NotesShell({ me, children }) {
     byId,
     childrenOf,
     loading,
+    problem,
+    openId,
     beat,
     reload,
     patch,
@@ -220,10 +220,7 @@ export default function NotesShell({ me, children }) {
 
   return (
     <NotesContext.Provider value={value}>
-      <div className={cx('ws notes', openId && 'has-note')}>
-        <NotesTree openId={openId} problem={problem} />
-        <div className="notes-main">{children}</div>
-      </div>
+      {children}
       <PickNote
         open={Boolean(moving)}
         title={`Move “${moving?.title || 'Untitled'}” into`}
@@ -233,7 +230,6 @@ export default function NotesShell({ me, children }) {
         onPick={(parentId) => void move(moving.id, { parentId })}
       />
       <TrashDialog open={trashOpen} onClose={() => setTrashOpen(false)} />
-      <Toaster />
     </NotesContext.Provider>
   );
 }

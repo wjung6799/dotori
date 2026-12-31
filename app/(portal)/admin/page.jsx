@@ -4,6 +4,7 @@ import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { LITERACY_SLOTS } from '@/lib/literacySlots';
 import { termLabel, termOf, termOptions } from '@/lib/terms';
+import AddEnrollmentForm from './AddEnrollmentForm';
 import SurveyDetails from './SurveyDetails';
 
 // Every term select on this page reads this one list, worked out from today, so
@@ -13,51 +14,25 @@ const TERMS = termOptions();
 
 const pageCss = `
     .tab-btn {
-      background: none; border: none; padding: 0.75rem 1.3rem; font-size: 0.95rem;
-      font-weight: 600; color: #aaa; cursor: pointer; border-bottom: 2px solid transparent;
+      background: none; border: none; padding: 0.55rem 0.9rem; font: inherit; font-size: 0.86rem;
+      color: var(--ink-2); cursor: pointer; border-bottom: 2px solid transparent;
       margin-bottom: -2px; transition: color 0.2s, border-color 0.2s; white-space: nowrap;
     }
-    .tab-btn.active { color: #e8a87c; border-bottom-color: #e8a87c; }
-    .tab-btn:hover { color: #6b5b47; }
+    .tab-btn.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+    .tab-btn:hover { color: var(--ink); }
 
-    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 600px; }
-    .admin-table th { text-align: left; padding: 0.6rem 0.8rem; background: #f7f5f2; color: #888; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #eee; }
-    .admin-table td { padding: 0.75rem 0.8rem; border-bottom: 1px solid #f0ede8; vertical-align: top; }
-    .admin-table tr:hover td { background: #fdfcfa; }
-
-    .stat-card { border-radius: 8px; background: #fff; padding: 1rem 1.2rem; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-
-    .flabel { display: block; font-weight: 600; color: #6b5b47; margin-bottom: 0.3rem; font-size: 0.85rem; }
-    .finput { width: 100%; padding: 0.65rem 0.8rem; border: 1.5px solid #ddd; border-radius: 8px; font-size: 0.9rem; background: #fff; box-sizing: border-box; }
-
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 600px; }
+    .admin-table th { text-align: left; padding: 0.6rem 0.8rem; background: var(--surface-2); color: var(--ink-2); font-size: 0.78rem; font-weight: 500; border-bottom: 1px solid var(--line); }
+    .admin-table td { padding: 0.75rem 0.8rem; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+    .admin-table tr:hover td { background: var(--surface-2); }
 `;
 
 // ── Small reusable stat card ──────────────────────────────────
-function StatCard({ label, value, color }) {
+function StatCard({ label, value }) {
   return (
-    <div
-      style={{
-        borderLeft: `4px solid ${color}`,
-        borderRadius: 8,
-        background: '#fff',
-        padding: '1rem 1.2rem',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-      }}
-    >
-      <div
-        style={{
-          color: '#aaa',
-          fontSize: '0.78rem',
-          fontWeight: 600,
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-        }}
-      >
-        {label}
-      </div>
-      <div style={{ color: '#6b5b47', fontSize: '1.4rem', fontWeight: 800, marginTop: '0.2rem' }}>
-        {value}
-      </div>
+    <div className="stat">
+      <div className="label">{label}</div>
+      <div className="value">{value}</div>
     </div>
   );
 }
@@ -612,9 +587,9 @@ export default function AdminPage() {
     type === 'success'
       ? {
           display: 'block',
-          background: '#e8f5ec',
-          border: '1px solid #7cbf8e',
-          color: '#1e7a40',
+          background: 'var(--ok-bg)',
+          border: '1px solid var(--ok)',
+          color: 'var(--ok)',
           borderRadius: 8,
           padding: '0.6rem 1rem',
           marginBottom: '0.8rem',
@@ -622,9 +597,9 @@ export default function AdminPage() {
         }
       : {
           display: 'block',
-          background: '#fdeaea',
-          border: '1px solid #e88080',
-          color: '#b00',
+          background: 'var(--err-bg)',
+          border: '1px solid var(--err)',
+          color: 'var(--err)',
           borderRadius: 8,
           padding: '0.6rem 1rem',
           marginBottom: '0.8rem',
@@ -647,7 +622,7 @@ export default function AdminPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
           <a href="/admin/booking" className="btn btn-primary">
-            Booking Admin →
+            Tutors &amp; availability →
           </a>
           <span className="muted small">{adminName}</span>
         </div>
@@ -661,15 +636,15 @@ export default function AdminPage() {
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill,minmax(160px,1fr))',
               gap: '1rem',
-              marginBottom: '2rem',
+              marginBottom: '1.3rem',
             }}
           >
             {stats && (
               <>
-                <StatCard label="Families" value={stats.families} color="#e8a87c" />
-                <StatCard label="Enrollments" value={stats.enrollments} color="#7ab3d4" />
-                <StatCard label="Paid" value={`${stats.paid} ($${stats.revenue})`} color="#7cbf8e" />
-                <StatCard label="Pending" value={stats.pending} color="#f7c948" />
+                <StatCard label="Families" value={stats.families} />
+                <StatCard label="Enrollments" value={stats.enrollments} />
+                <StatCard label="Paid" value={`${stats.paid} ($${stats.revenue})`} />
+                <StatCard label="Pending" value={stats.pending} />
               </>
             )}
           </div>
@@ -679,8 +654,8 @@ export default function AdminPage() {
             style={{
               display: 'flex',
               gap: 0,
-              borderBottom: '2px solid #eee',
-              marginBottom: '2rem',
+              borderBottom: '2px solid var(--line)',
+              marginBottom: '1.3rem',
               overflowX: 'auto',
             }}
           >
@@ -718,7 +693,7 @@ export default function AdminPage() {
                 onChange={(e) => setFamilySearch(e.target.value)}
                 style={{
                   padding: '0.65rem 1rem',
-                  border: '1.5px solid #ddd',
+                  border: '1.5px solid var(--line)',
                   borderRadius: 8,
                   fontSize: '0.9rem',
                   width: 260,
@@ -728,7 +703,7 @@ export default function AdminPage() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               {!filteredFamilies.length ? (
-                <p style={{ color: '#aaa' }}>
+                <p style={{ color: 'var(--ink-3)' }}>
                   {allFamilies.length ? 'No families found.' : 'Loading…'}
                 </p>
               ) : (
@@ -756,14 +731,14 @@ export default function AdminPage() {
                                 {[f.firstName, f.lastName].filter(Boolean).join(' ') || f.name}
                               </strong>
                               {(f.guardians || []).map((g) => (
-                                <div key={g._id} style={{ fontSize: '0.8rem', color: '#6b5b45', marginTop: 4, whiteSpace: 'nowrap' }}>
+                                <div key={g._id} style={{ fontSize: '0.8rem', color: 'var(--ink-2)', marginTop: 4, whiteSpace: 'nowrap' }}>
                                   + {[g.firstName, g.lastName].filter(Boolean).join(' ') || g.name || 'Parent'}{' '}
-                                  <span style={{ color: '#9b8b77' }}>({g.email})</span>{' '}
+                                  <span style={{ color: 'var(--ink-3)' }}>({g.email})</span>{' '}
                                   <button
                                     type="button"
                                     onClick={() => unlinkParent(f._id, g)}
                                     title="Stop this login from seeing the family"
-                                    style={{ border: 'none', background: 'none', color: '#b5532f', cursor: 'pointer', fontSize: '0.76rem', padding: 0 }}
+                                    style={{ border: 'none', background: 'none', color: 'var(--err)', cursor: 'pointer', fontSize: '0.76rem', padding: 0 }}
                                   >
                                     unlink
                                   </button>
@@ -783,7 +758,7 @@ export default function AdminPage() {
                                     placeholder="Other parent's sign-in email"
                                     value={linkEmail}
                                     onChange={(e) => setLinkEmail(e.target.value)}
-                                    style={{ padding: '3px 6px', border: '1px solid #ddd', borderRadius: 6, fontSize: '0.8rem', width: 200 }}
+                                    style={{ padding: '3px 6px', border: '1px solid var(--line)', borderRadius: 6, fontSize: '0.8rem', width: 200 }}
                                   />
                                   <button type="submit" disabled={linkBusy || !linkEmail.trim()} style={{ fontSize: '0.78rem', cursor: 'pointer' }}>
                                     {linkBusy ? 'Linking…' : 'Link'}
@@ -798,14 +773,14 @@ export default function AdminPage() {
                                     type="button"
                                     onClick={() => { setLinkFor(f._id); setLinkEmail(''); setLinkMsg(null); }}
                                     title="Let another parent's login see this family's classes, invoices and reports"
-                                    style={{ border: 'none', background: 'none', color: '#8b7355', cursor: 'pointer', fontSize: '0.76rem', padding: 0, marginTop: 4 }}
+                                    style={{ border: 'none', background: 'none', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: '0.76rem', padding: 0, marginTop: 4 }}
                                   >
                                     + link another parent's login
                                   </button>
                                 </div>
                               )}
                               {linkMsg?.familyId === f._id ? (
-                                <div style={{ fontSize: '0.78rem', marginTop: 4, color: linkMsg.type === 'ok' ? '#2f7a4d' : '#b5532f', maxWidth: 320, whiteSpace: 'normal' }}>
+                                <div style={{ fontSize: '0.78rem', marginTop: 4, color: linkMsg.type === 'ok' ? 'var(--ok)' : 'var(--err)', maxWidth: 320, whiteSpace: 'normal' }}>
                                   {linkMsg.text}
                                 </div>
                               ) : null}
@@ -829,9 +804,9 @@ export default function AdminPage() {
                                             onClick={() => setOpenSurveyKey(openSurveyKey === key ? '' : key)}
                                             title="View this student's enrollment form"
                                             style={{
-                                              border: '1px solid #e6ddd2',
-                                              background: openSurveyKey === key ? '#f6efe6' : '#fff',
-                                              color: '#8b7355',
+                                              border: '1px solid var(--line)',
+                                              background: openSurveyKey === key ? 'var(--line-soft)' : '#fff',
+                                              color: 'var(--accent-ink)',
                                               borderRadius: 6,
                                               padding: '1px 8px',
                                               fontSize: '0.76rem',
@@ -851,10 +826,10 @@ export default function AdminPage() {
                           </tr>
                           {openSurvey ? (
                             <tr>
-                              <td colSpan={6} style={{ background: '#fdfbf8' }}>
-                                <div style={{ color: '#4a3c28', fontWeight: 700, padding: '0.6rem 1.2rem 0' }}>
+                              <td colSpan={6} style={{ background: 'var(--surface-2)' }}>
+                                <div style={{ color: 'var(--ink)', fontWeight: 700, padding: '0.6rem 1.2rem 0' }}>
                                   Enrollment form · {openSurvey.studentName}
-                                  <span style={{ color: '#9b8b77', fontWeight: 500 }}>
+                                  <span style={{ color: 'var(--ink-3)', fontWeight: 500 }}>
                                     {openSurvey.createdAt ? ` · submitted ${new Date(openSurvey.createdAt).toLocaleDateString()}` : ''}
                                   </span>
                                 </div>
@@ -885,7 +860,7 @@ export default function AdminPage() {
                 onChange={(e) => setEnrollQuarter(e.target.value)}
                 style={{
                   padding: '0.6rem 0.8rem',
-                  border: '1.5px solid #ddd',
+                  border: '1.5px solid var(--line)',
                   borderRadius: 8,
                   fontSize: '0.9rem',
                   background: '#fff',
@@ -901,7 +876,7 @@ export default function AdminPage() {
                 onChange={(e) => setEnrollStatus(e.target.value)}
                 style={{
                   padding: '0.6rem 0.8rem',
-                  border: '1.5px solid #ddd',
+                  border: '1.5px solid var(--line)',
                   borderRadius: 8,
                   fontSize: '0.9rem',
                   background: '#fff',
@@ -915,9 +890,9 @@ export default function AdminPage() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               {enrollments === null ? (
-                <p style={{ color: '#aaa' }}>Loading…</p>
+                <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
               ) : !enrollments.length ? (
-                <p style={{ color: '#aaa' }}>No enrollments found.</p>
+                <p style={{ color: 'var(--ink-3)' }}>No enrollments found.</p>
               ) : (
                 <table className="admin-table">
                   <thead>
@@ -937,9 +912,9 @@ export default function AdminPage() {
                       const u = e.userId || {};
                       const c = e.classId || {};
                       const statusColor =
-                        { paid: '#1e7a40', pending: '#b85e1a', refunded: '#888' }[
+                        { paid: 'var(--ok)', pending: 'var(--warn)', refunded: 'var(--ink-3)' }[
                           e.paymentStatus
-                        ] || '#888';
+                        ] || 'var(--ink-3)';
                       const priceVal =
                         priceEdits[e._id] !== undefined ? priceEdits[e._id] : e.amountPaid || 0;
                       return (
@@ -947,7 +922,7 @@ export default function AdminPage() {
                           <td>
                             {u.firstName || ''} {u.lastName || ''}
                             <br />
-                            <span style={{ color: '#aaa', fontSize: '0.78rem' }}>
+                            <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
                               {u.email || ''}
                             </span>
                           </td>
@@ -955,14 +930,14 @@ export default function AdminPage() {
                           <td>
                             {c.name || '–'}
                             <br />
-                            <span style={{ color: '#aaa', fontSize: '0.78rem' }}>
+                            <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
                               {c.schedule || ''}
                             </span>
                           </td>
                           <td>{termLabel(e.quarter)}</td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <span style={{ color: '#aaa', fontSize: '0.85rem' }}>$</span>
+                              <span style={{ color: 'var(--ink-3)', fontSize: '0.85rem' }}>$</span>
                               <input
                                 type="number"
                                 value={priceVal}
@@ -971,7 +946,7 @@ export default function AdminPage() {
                                 style={{
                                   width: 70,
                                   padding: '0.25rem 0.4rem',
-                                  border: '1.5px solid #ddd',
+                                  border: '1.5px solid var(--line)',
                                   borderRadius: 6,
                                   fontSize: '0.85rem',
                                   textAlign: 'right',
@@ -1002,8 +977,8 @@ export default function AdminPage() {
                               <button
                                 onClick={() => updateEnrollment(e._id, 'paid')}
                                 style={{
-                                  background: '#e8f5ec',
-                                  color: '#1e7a40',
+                                  background: 'var(--ok-bg)',
+                                  color: 'var(--ok)',
                                   border: 'none',
                                   borderRadius: 6,
                                   padding: '0.3rem 0.6rem',
@@ -1020,8 +995,8 @@ export default function AdminPage() {
                               <button
                                 onClick={() => updateEnrollment(e._id, 'refunded')}
                                 style={{
-                                  background: '#f5f0eb',
-                                  color: '#888',
+                                  background: 'var(--line-soft)',
+                                  color: 'var(--ink-3)',
                                   border: 'none',
                                   borderRadius: 6,
                                   padding: '0.3rem 0.6rem',
@@ -1038,8 +1013,8 @@ export default function AdminPage() {
                               title="Remove this student from the class"
                               style={{
                                 background: '#fff',
-                                color: '#b5654a',
-                                border: '1.5px solid #e0b4a0',
+                                color: 'var(--err)',
+                                border: '1.5px solid var(--line)',
                                 borderRadius: 6,
                                 padding: '0.3rem 0.6rem',
                                 cursor: 'pointer',
@@ -1067,7 +1042,7 @@ export default function AdminPage() {
                 whole term forward. This tab stays for quick one-off edits. */}
             <div
               style={{
-                background: '#fff8f0',
+                background: 'var(--surface-2)',
                 border: '1px solid rgba(232,168,124,0.45)',
                 borderRadius: 12,
                 padding: '0.9rem 1.2rem',
@@ -1080,15 +1055,15 @@ export default function AdminPage() {
                 maxWidth: 600,
               }}
             >
-              <span style={{ color: '#6b5b47', fontSize: '0.92rem' }}>
+              <span style={{ color: 'var(--ink-2)', fontSize: '0.92rem' }}>
                 Building a term? The full class catalog has pricing, term copying and
                 the seat overrides.
               </span>
               <a
                 href="/admin/classes"
                 style={{
-                  background: '#e8a87c',
-                  color: '#4a3c28',
+                  background: 'var(--accent)',
+                  color: '#fff',
                   fontWeight: 700,
                   borderRadius: 8,
                   padding: '0.45rem 1rem',
@@ -1104,14 +1079,14 @@ export default function AdminPage() {
             {/* Add class form */}
             <div
               style={{
-                border: '1px solid #eee',
+                border: '1px solid var(--line)',
                 borderRadius: 12,
                 padding: '1.5rem',
                 marginBottom: '1.5rem',
                 maxWidth: 600,
               }}
             >
-              <h3 style={{ color: '#6b5b47', margin: '0 0 1rem', fontSize: '1rem' }}>
+              <h3 style={{ color: 'var(--ink-2)', margin: '0 0 1rem', fontSize: '1rem' }}>
                 Add New Class
               </h3>
               {classFormMsg && <div style={formMsgStyle(classFormMsg.type)}>{classFormMsg.text}</div>}
@@ -1217,7 +1192,7 @@ export default function AdminPage() {
                   <button
                     type="submit"
                     style={{
-                      background: '#e8a87c',
+                      background: 'var(--accent)',
                       color: '#fff',
                       border: 'none',
                       borderRadius: 8,
@@ -1234,9 +1209,9 @@ export default function AdminPage() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               {classes === null ? (
-                <p style={{ color: '#aaa' }}>Loading…</p>
+                <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
               ) : !classes.length ? (
-                <p style={{ color: '#aaa' }}>No classes yet. Add one above.</p>
+                <p style={{ color: 'var(--ink-3)' }}>No classes yet. Add one above.</p>
               ) : (
                 <table className="admin-table">
                   <thead>
@@ -1257,7 +1232,7 @@ export default function AdminPage() {
                         <td>
                           <strong>{c.name}</strong>
                           <br />
-                          <span style={{ color: '#aaa', fontSize: '0.78rem' }}>
+                          <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
                             {c.description || ''}
                           </span>
                         </td>
@@ -1271,7 +1246,7 @@ export default function AdminPage() {
                         <td>
                           <span
                             style={{
-                              color: c.active ? '#1e7a40' : '#aaa',
+                              color: c.active ? 'var(--ok)' : 'var(--ink-3)',
                               fontWeight: 600,
                               fontSize: '0.82rem',
                             }}
@@ -1292,8 +1267,8 @@ export default function AdminPage() {
                               )
                             }
                             style={{
-                              background: '#e8f0fb',
-                              color: '#2a5db0',
+                              background: 'var(--info-bg)',
+                              color: 'var(--info)',
                               border: 'none',
                               borderRadius: 6,
                               padding: '0.3rem 0.6rem',
@@ -1308,8 +1283,8 @@ export default function AdminPage() {
                           <button
                             onClick={() => toggleClass(c._id, !c.active)}
                             style={{
-                              background: '#f5f0eb',
-                              color: '#6b5b47',
+                              background: 'var(--line-soft)',
+                              color: 'var(--ink-2)',
                               border: 'none',
                               borderRadius: 6,
                               padding: '0.3rem 0.6rem',
@@ -1324,8 +1299,8 @@ export default function AdminPage() {
                           <button
                             onClick={() => deleteClass(c._id)}
                             style={{
-                              background: '#fdeaea',
-                              color: '#e00',
+                              background: 'var(--err-bg)',
+                              color: 'var(--err)',
                               border: 'none',
                               borderRadius: 6,
                               padding: '0.3rem 0.6rem',
@@ -1350,14 +1325,14 @@ export default function AdminPage() {
             {/* Upload form */}
             <div
               style={{
-                border: '1px solid #eee',
+                border: '1px solid var(--line)',
                 borderRadius: 12,
                 padding: '1.5rem',
                 marginBottom: '1.5rem',
                 maxWidth: 560,
               }}
             >
-              <h3 style={{ color: '#6b5b47', margin: '0 0 1rem', fontSize: '1rem' }}>
+              <h3 style={{ color: 'var(--ink-2)', margin: '0 0 1rem', fontSize: '1rem' }}>
                 Upload Report Card (PDF)
               </h3>
               {reportFormMsg && (
@@ -1439,7 +1414,7 @@ export default function AdminPage() {
                 <button
                   type="submit"
                   style={{
-                    background: '#e8a87c',
+                    background: 'var(--accent)',
                     color: '#fff',
                     border: 'none',
                     borderRadius: 8,
@@ -1456,9 +1431,9 @@ export default function AdminPage() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               {reports === null ? (
-                <p style={{ color: '#aaa' }}>Loading…</p>
+                <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
               ) : !reports.length ? (
-                <p style={{ color: '#aaa' }}>No reports uploaded yet.</p>
+                <p style={{ color: 'var(--ink-3)' }}>No reports uploaded yet.</p>
               ) : (
                 <table className="admin-table">
                   <thead>
@@ -1482,7 +1457,7 @@ export default function AdminPage() {
                               href={r.pdfPath?.startsWith('http') ? r.pdfPath : `/${r.pdfPath}`}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ color: '#e8a87c', fontWeight: 600 }}
+                              style={{ color: 'var(--accent)', fontWeight: 600 }}
                             >
                               📄 {r.title}
                             </a>
@@ -1500,8 +1475,8 @@ export default function AdminPage() {
                             <button
                               onClick={() => deleteReport(r._id)}
                               style={{
-                                background: '#fdeaea',
-                                color: '#e00',
+                                background: 'var(--err-bg)',
+                                color: 'var(--err)',
                                 border: 'none',
                                 borderRadius: 6,
                                 padding: '0.3rem 0.6rem',
@@ -1526,14 +1501,14 @@ export default function AdminPage() {
           <div className="tab-panel" style={{ display: tab === 'products' ? 'block' : 'none' }}>
             <div
               style={{
-                border: '1px solid #eee',
+                border: '1px solid var(--line)',
                 borderRadius: 12,
                 padding: '1.5rem',
                 marginBottom: '1.5rem',
                 maxWidth: 640,
               }}
             >
-              <h3 style={{ color: '#6b5b47', margin: '0 0 1rem', fontSize: '1rem' }}>
+              <h3 style={{ color: 'var(--ink-2)', margin: '0 0 1rem', fontSize: '1rem' }}>
                 Add New Product
               </h3>
               {productFormMsg && (
@@ -1655,8 +1630,8 @@ export default function AdminPage() {
                           type="button"
                           onClick={() => removeVariant(v.id)}
                           style={{
-                            background: '#fdeaea',
-                            color: '#e00',
+                            background: 'var(--err-bg)',
+                            color: 'var(--err)',
                             border: 'none',
                             borderRadius: 6,
                             padding: '0.3rem 0.5rem',
@@ -1672,8 +1647,8 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => addVariantRow()}
                     style={{
-                      background: '#f5f0eb',
-                      color: '#6b5b47',
+                      background: 'var(--line-soft)',
+                      color: 'var(--ink-2)',
                       border: 'none',
                       borderRadius: 6,
                       padding: '0.4rem 0.8rem',
@@ -1688,7 +1663,7 @@ export default function AdminPage() {
                 <button
                   type="submit"
                   style={{
-                    background: '#e8a87c',
+                    background: 'var(--accent)',
                     color: '#fff',
                     border: 'none',
                     borderRadius: 8,
@@ -1705,9 +1680,9 @@ export default function AdminPage() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               {products === null ? (
-                <p style={{ color: '#aaa' }}>Loading…</p>
+                <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
               ) : !products.length ? (
-                <p style={{ color: '#aaa' }}>No products yet. Add one above.</p>
+                <p style={{ color: 'var(--ink-3)' }}>No products yet. Add one above.</p>
               ) : (
                 <table className="admin-table">
                   <thead>
@@ -1725,7 +1700,7 @@ export default function AdminPage() {
                         <td>
                           <strong>{p.name}</strong>
                           <br />
-                          <span style={{ color: '#aaa', fontSize: '0.78rem' }}>{p.slug}</span>
+                          <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>{p.slug}</span>
                         </td>
                         <td>{fulfillerLabel[p.fulfiller] || p.fulfiller}</td>
                         <td>
@@ -1735,7 +1710,7 @@ export default function AdminPage() {
                               style={{
                                 display: 'inline-block',
                                 margin: '1px 3px',
-                                background: '#f5f0eb',
+                                background: 'var(--line-soft)',
                                 borderRadius: 4,
                                 padding: '1px 6px',
                                 fontSize: '0.78rem',
@@ -1748,7 +1723,7 @@ export default function AdminPage() {
                         <td>
                           <span
                             style={{
-                              color: p.active ? '#1e7a40' : '#aaa',
+                              color: p.active ? 'var(--ok)' : 'var(--ink-3)',
                               fontWeight: 600,
                               fontSize: '0.82rem',
                             }}
@@ -1760,8 +1735,8 @@ export default function AdminPage() {
                           <button
                             onClick={() => toggleProduct(p._id, !p.active)}
                             style={{
-                              background: '#f5f0eb',
-                              color: '#6b5b47',
+                              background: 'var(--line-soft)',
+                              color: 'var(--ink-2)',
                               border: 'none',
                               borderRadius: 6,
                               padding: '0.3rem 0.6rem',
@@ -1776,8 +1751,8 @@ export default function AdminPage() {
                           <button
                             onClick={() => deleteProduct(p._id)}
                             style={{
-                              background: '#fdeaea',
-                              color: '#e00',
+                              background: 'var(--err-bg)',
+                              color: 'var(--err)',
                               border: 'none',
                               borderRadius: 6,
                               padding: '0.3rem 0.6rem',
@@ -1813,7 +1788,7 @@ export default function AdminPage() {
                 onChange={(e) => setOrderFilterPay(e.target.value)}
                 style={{
                   padding: '0.5rem 0.8rem',
-                  border: '1.5px solid #ddd',
+                  border: '1.5px solid var(--line)',
                   borderRadius: 8,
                   fontSize: '0.9rem',
                   background: '#fff',
@@ -1829,7 +1804,7 @@ export default function AdminPage() {
                 onChange={(e) => setOrderFilterFulfill(e.target.value)}
                 style={{
                   padding: '0.5rem 0.8rem',
-                  border: '1.5px solid #ddd',
+                  border: '1.5px solid var(--line)',
                   borderRadius: 8,
                   fontSize: '0.9rem',
                   background: '#fff',
@@ -1844,9 +1819,9 @@ export default function AdminPage() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               {orders === null ? (
-                <p style={{ color: '#aaa' }}>Loading…</p>
+                <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
               ) : !orders.length ? (
-                <p style={{ color: '#aaa' }}>No orders found.</p>
+                <p style={{ color: 'var(--ink-3)' }}>No orders found.</p>
               ) : (
                 <table className="admin-table">
                   <thead>
@@ -1865,16 +1840,16 @@ export default function AdminPage() {
                   <tbody>
                     {orders.map((o) => {
                       const payColors = {
-                        paid: '#1e7a40',
-                        pending: '#b45c00',
-                        refunded: '#888',
-                        failed: '#e00',
+                        paid: 'var(--ok)',
+                        pending: 'var(--warn)',
+                        refunded: 'var(--ink-3)',
+                        failed: 'var(--err)',
                       };
                       const fulfillColors = {
-                        unfulfilled: '#b45c00',
-                        partial: '#2a5db0',
-                        fulfilled: '#1e7a40',
-                        error: '#e00',
+                        unfulfilled: 'var(--warn)',
+                        partial: 'var(--info)',
+                        fulfilled: 'var(--ok)',
+                        error: 'var(--err)',
                       };
                       return (
                         <tr key={o._id}>
@@ -1889,7 +1864,7 @@ export default function AdminPage() {
                               {o.firstName} {o.lastName}
                             </strong>
                             <br />
-                            <span style={{ color: '#aaa', fontSize: '0.78rem' }}>{o.email}</span>
+                            <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>{o.email}</span>
                           </td>
                           <td style={{ fontSize: '0.82rem' }}>
                             {o.items.map((i, idx) => (
@@ -1904,7 +1879,7 @@ export default function AdminPage() {
                           <td>
                             <span
                               style={{
-                                color: payColors[o.paymentStatus] || '#888',
+                                color: payColors[o.paymentStatus] || 'var(--ink-3)',
                                 fontWeight: 600,
                                 fontSize: '0.82rem',
                               }}
@@ -1915,7 +1890,7 @@ export default function AdminPage() {
                           <td>
                             <span
                               style={{
-                                color: fulfillColors[o.fulfillmentStatus] || '#888',
+                                color: fulfillColors[o.fulfillmentStatus] || 'var(--ink-3)',
                                 fontWeight: 600,
                                 fontSize: '0.82rem',
                               }}
@@ -1929,7 +1904,7 @@ export default function AdminPage() {
                                 href={o.trackingUrl || '#'}
                                 target="_blank"
                                 rel="noreferrer"
-                                style={{ color: '#2a5db0' }}
+                                style={{ color: 'var(--info)' }}
                               >
                                 {o.trackingNumber}
                               </a>
@@ -1948,8 +1923,8 @@ export default function AdminPage() {
                                 )
                               }
                               style={{
-                                background: '#e8f0fb',
-                                color: '#2a5db0',
+                                background: 'var(--info-bg)',
+                                color: 'var(--info)',
                                 border: 'none',
                                 borderRadius: 6,
                                 padding: '0.3rem 0.5rem',
@@ -1965,8 +1940,8 @@ export default function AdminPage() {
                               <button
                                 onClick={() => refundOrder(o._id)}
                                 style={{
-                                  background: '#fdeaea',
-                                  color: '#e00',
+                                  background: 'var(--err-bg)',
+                                  color: 'var(--err)',
                                   border: 'none',
                                   borderRadius: 6,
                                   padding: '0.3rem 0.5rem',
@@ -2013,15 +1988,15 @@ export default function AdminPage() {
               boxShadow: '0 8px 40px #0003',
             }}
           >
-            <h3 style={{ color: '#6b5b47', margin: '0 0 1.2rem', fontSize: '1.05rem' }}>
+            <h3 style={{ color: 'var(--ink-2)', margin: '0 0 1.2rem', fontSize: '1.05rem' }}>
               Update Order
             </h3>
             {orderEditMsg && (
               <div
                 style={{
                   display: 'block',
-                  background: '#fdeaea',
-                  color: '#c00',
+                  background: 'var(--err-bg)',
+                  color: 'var(--err)',
                   borderRadius: 6,
                   padding: '0.5rem',
                   fontSize: '0.85rem',
@@ -2079,7 +2054,7 @@ export default function AdminPage() {
                   onClick={saveOrderEdit}
                   style={{
                     flex: 1,
-                    background: '#6b5b47',
+                    background: 'var(--accent)',
                     color: '#fff',
                     border: 'none',
                     borderRadius: 8,
@@ -2094,8 +2069,8 @@ export default function AdminPage() {
                   onClick={closeOrderEdit}
                   style={{
                     flex: 1,
-                    background: '#f5f0eb',
-                    color: '#6b5b47',
+                    background: 'var(--line-soft)',
+                    color: 'var(--ink-2)',
                     border: 'none',
                     borderRadius: 8,
                     padding: '0.7rem',
@@ -2135,11 +2110,11 @@ export default function AdminPage() {
               boxShadow: '0 8px 40px #0003',
             }}
           >
-            <h3 style={{ color: '#6b5b47', margin: '0 0 1.2rem', fontSize: '1.05rem' }}>
+            <h3 style={{ color: 'var(--ink-2)', margin: '0 0 1.2rem', fontSize: '1.05rem' }}>
               Edit Class
             </h3>
             {editClassMsg && (
-              <div style={{ display: 'block', background: '#fdeaea', color: '#c00' }}>
+              <div style={{ display: 'block', background: 'var(--err-bg)', color: 'var(--err)' }}>
                 {editClassMsg}
               </div>
             )}
@@ -2206,7 +2181,7 @@ export default function AdminPage() {
                   onClick={saveClassEdit}
                   style={{
                     flex: 1,
-                    background: '#6b5b47',
+                    background: 'var(--accent)',
                     color: '#fff',
                     border: 'none',
                     borderRadius: 8,
@@ -2222,8 +2197,8 @@ export default function AdminPage() {
                   onClick={closeEditClass}
                   style={{
                     flex: 1,
-                    background: '#f5f0eb',
-                    color: '#6b5b47',
+                    background: 'var(--line-soft)',
+                    color: 'var(--ink-2)',
                     border: 'none',
                     borderRadius: 8,
                     padding: '0.7rem',
@@ -2240,181 +2215,6 @@ export default function AdminPage() {
         </div>
       )}
     </>
-  );
-}
-
-/* ── Manual enrollment: admin registers a student into a class directly
-      (offline/Zelle payments). Feeds the live seat counts on /programs. ── */
-function AddEnrollmentForm({ onAdded }) {
-  const [families, setFamilies] = useState([]);
-  const [classes, setClasses] = useState([]);
-  const [userId, setUserId] = useState('');
-  const [status, setStatus] = useState('paid');
-  // One or more seats for this family. Two+ pending seats bill on ONE invoice
-  // (the sibling bundle); a single seat, or paid ones, go the plain route.
-  const [rows, setRows] = useState([{ studentName: '', classId: '', priceOption: '' }]);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null); // { ok, text }
-
-  useEffect(() => {
-    fetch('/api/admin/families').then((r) => r.json()).then((d) => setFamilies(d.families || []));
-    fetch('/api/admin/classes').then((r) => r.json()).then((d) => setClasses((d.classes || []).filter((c) => c.active)));
-  }, []);
-
-  const family = families.find((f) => f._id === userId);
-  const students = (family?.students || []).map((s) => s.name).filter(Boolean);
-
-  function famLabel(f) {
-    const base = [f.firstName, f.lastName].filter(Boolean).join(' ') || f.name || f.email;
-    const kids = (f.students || []).map((s) => s.name).filter(Boolean).join(', ');
-    return kids ? `${base} (${kids})` : base;
-  }
-  const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const refreshClasses = () =>
-    fetch('/api/admin/classes').then((r) => r.json()).then((d) => setClasses((d.classes || []).filter((c) => c.active)));
-
-  const validRows = rows.filter((r) => r.studentName && r.classId);
-  // Two or more pending seats become one invoice; anything else stays per-seat.
-  const willBundle = status === 'pending' && validRows.length >= 2;
-
-  async function submit(e) {
-    e.preventDefault();
-    if (busy || !userId || validRows.length === 0) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      if (willBundle) {
-        const res = await fetch('/api/admin/enrollments/bundle', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId,
-            items: validRows.map((r) => ({ classId: r.classId, studentName: r.studentName, ...(r.priceOption ? { priceOption: r.priceOption } : {}) })),
-          }),
-        });
-        const d = await res.json().catch(() => ({}));
-        if (!res.ok) { setMsg({ ok: false, text: d.error || 'Failed to enroll.' }); return; }
-        const disc = d.discountsApplied?.length ? ` · ${d.discountsApplied.join(', ')}` : '';
-        setMsg({ ok: true, text: `${d.seats} seats on invoice ${d.invoice.number} — $${(d.invoice.subtotalCents / 100).toLocaleString()}${disc}. Not sent yet: it is waiting under Invoices.` });
-      } else {
-        // One request per seat: a single enroll, or paid seats (no invoice).
-        const results = [];
-        for (const r of validRows) {
-          const res = await fetch('/api/admin/enrollments', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId, studentName: r.studentName, classId: r.classId, paymentStatus: status, ...(r.priceOption ? { priceOption: r.priceOption } : {}) }),
-          });
-          const d = await res.json().catch(() => ({}));
-          if (!res.ok) { setMsg({ ok: false, text: d.error || 'Failed to enroll.' }); return; }
-          results.push(d);
-        }
-        const invs = [...new Set(results.filter((d) => d.invoice).map((d) => d.invoice.number))];
-        setMsg({ ok: true, text: invs.length ? `Enrolled — invoice${invs.length > 1 ? 's' : ''} ${invs.join(', ')}. Not sent yet: waiting under Invoices.` : `Enrolled ${results.length} seat${results.length > 1 ? 's' : ''}.` });
-      }
-      setRows([{ studentName: '', classId: '', priceOption: '' }]);
-      onAdded?.();
-      refreshClasses();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      onSubmit={submit}
-      style={{ background: '#faf7f3', borderRadius: 10, padding: '0.9rem 1rem', marginBottom: '1.2rem' }}
-    >
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end', marginBottom: '0.6rem' }}>
-        <div style={{ minWidth: 240 }}>
-          <label className="flabel">Family</label>
-          <select
-            className="finput"
-            value={userId}
-            onChange={(e) => { setUserId(e.target.value); setRows([{ studentName: '', classId: '', priceOption: '' }]); }}
-            required
-          >
-            <option value="">Select a family…</option>
-            {families.map((f) => (
-              <option key={f._id} value={f._id}>{famLabel(f)} ({f.email})</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="flabel">Status</label>
-          <select className="finput" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="paid">Paid</option>
-            <option value="pending">Pending (invoice)</option>
-          </select>
-        </div>
-      </div>
-
-      {rows.map((row, i) => {
-        const chosen = classes.find((c) => c._id === row.classId);
-        const opts = chosen?.priceOptions || [];
-        return (
-          <div key={i} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end', marginBottom: '0.55rem' }}>
-            <div style={{ minWidth: 150 }}>
-              <label className="flabel">Student</label>
-              {students.length > 0 ? (
-                <select className="finput" value={row.studentName} onChange={(e) => setRow(i, { studentName: e.target.value })}>
-                  <option value="">Select…</option>
-                  {students.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              ) : (
-                <input className="finput" value={row.studentName} onChange={(e) => setRow(i, { studentName: e.target.value })} placeholder="Student name" />
-              )}
-            </div>
-            <div style={{ minWidth: 240 }}>
-              <label className="flabel">Class</label>
-              <select className="finput" value={row.classId} onChange={(e) => setRow(i, { classId: e.target.value, priceOption: '' })}>
-                <option value="">Select a class…</option>
-                {classes.map((c) => (
-                  <option key={c._id} value={c._id}>{c.name} · {c.quarter} · {c.enrolledCount ?? 0}/{c.capacity}</option>
-                ))}
-              </select>
-            </div>
-            {opts.length ? (
-              <div style={{ minWidth: 170 }}>
-                <label className="flabel">Pricing</label>
-                <select className="finput" value={row.priceOption} onChange={(e) => setRow(i, { priceOption: e.target.value })}>
-                  <option value="">{`Standard · $${chosen.price}`}</option>
-                  {opts.map((o) => <option key={o.label} value={o.label}>{`${o.label} · $${o.price}`}</option>)}
-                </select>
-              </div>
-            ) : null}
-            {rows.length > 1 ? (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
-                remove
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
-
-      <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.3rem' }}>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => setRows((rs) => [...rs, { studentName: '', classId: '', priceOption: '' }])}
-        >
-          + Add another student
-        </button>
-        <button
-          type="submit"
-          disabled={busy || !userId || validRows.length === 0}
-          style={{ background: '#e8a87c', color: '#fff', border: 'none', borderRadius: 8, padding: '0.6rem 1.4rem', fontWeight: 700, cursor: 'pointer' }}
-        >
-          {busy ? 'Working…' : willBundle ? `Enroll ${validRows.length} — one invoice` : 'Enroll'}
-        </button>
-        {willBundle ? (
-          <span className="muted small">Siblings on one invoice, discounts applied once.</span>
-        ) : null}
-        {msg ? (
-          <span style={{ color: msg.ok ? '#1e7a40' : '#a3261a', fontWeight: 600, fontSize: '0.88rem' }}>{msg.text}</span>
-        ) : null}
-      </div>
-    </form>
   );
 }
 
@@ -2466,12 +2266,12 @@ function SeatCountsTab() {
 
   return (
     <div>
-      <p style={{ color: '#9b8b77', fontSize: '0.9rem', margin: '0 0 1rem' }}>
+      <p style={{ color: 'var(--ink-3)', fontSize: '0.9rem', margin: '0 0 1rem' }}>
         Set the enrolled count shown on the Programs page schedule. A manual number overrides the
         automatic enrollment tally; &quot;Use automatic&quot; switches back.
       </p>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end', background: '#faf7f3', borderRadius: 10, padding: '0.9rem 1rem', marginBottom: '1.2rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end', background: 'var(--surface-2)', borderRadius: 10, padding: '0.9rem 1rem', marginBottom: '1.2rem' }}>
         <div style={{ minWidth: 320 }}>
           <label className="flabel">Class</label>
           <select className="finput" value={classId} onChange={(e) => pick(e.target.value)}>
@@ -2496,7 +2296,7 @@ function SeatCountsTab() {
           type="button"
           disabled={!classId || count === ''}
           onClick={() => save(Math.max(0, Number(count) || 0))}
-          style={{ background: '#e8a87c', color: '#fff', border: 'none', borderRadius: 8, padding: '0.65rem 1.4rem', fontWeight: 700, cursor: 'pointer' }}
+          style={{ background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 8, padding: '0.65rem 1.4rem', fontWeight: 700, cursor: 'pointer' }}
         >
           Save
         </button>
@@ -2504,29 +2304,29 @@ function SeatCountsTab() {
           type="button"
           disabled={!classId || !selected || selected.manualEnrolled == null}
           onClick={() => save(null)}
-          style={{ background: '#f5f0eb', color: '#8b7355', border: 'none', borderRadius: 8, padding: '0.65rem 1.2rem', fontWeight: 700, cursor: 'pointer' }}
+          style={{ background: 'var(--line-soft)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '0.65rem 1.2rem', fontWeight: 700, cursor: 'pointer' }}
         >
           Use automatic
         </button>
         {selected ? (
-          <span style={{ color: '#9b8b77', fontSize: '0.85rem' }}>
+          <span style={{ color: 'var(--ink-3)', fontSize: '0.85rem' }}>
             Capacity {selected.capacity} · auto tally {selected.enrolledCount ?? 0}
           </span>
         ) : null}
         {msg ? (
-          <span style={{ color: msg.ok ? '#1e7a40' : '#a3261a', fontWeight: 600, fontSize: '0.88rem' }}>{msg.text}</span>
+          <span style={{ color: msg.ok ? 'var(--ok)' : 'var(--err)', fontWeight: 600, fontSize: '0.88rem' }}>{msg.text}</span>
         ) : null}
       </div>
 
       {classes === null ? (
-        <p style={{ color: '#aaa' }}>Loading…</p>
+        <p style={{ color: 'var(--ink-3)' }}>Loading…</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse', fontSize: '0.9rem' }}>
             <thead>
               <tr>
                 {['Class (schedule slot)', 'Shown on schedule', 'Capacity', 'Source'].map((h) => (
-                  <th key={h} style={{ background: '#5d4a35', color: '#fff', textAlign: 'left', padding: '0.6rem 0.8rem', fontWeight: 600 }}>{h}</th>
+                  <th key={h} style={{ background: 'var(--surface-2)', color: 'var(--ink-2)', textAlign: 'left', padding: '0.6rem 0.8rem', fontWeight: 600 }}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -2536,12 +2336,12 @@ function SeatCountsTab() {
                 const full = n >= c.capacity;
                 return (
                   <tr key={c._id}>
-                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid #f0e9df', color: '#4a3c28', fontWeight: 600 }}>{slotLabel(c.scheduleKey)}</td>
-                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid #f0e9df', color: full ? '#a3261a' : '#1e7a40', fontWeight: 700 }}>
+                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid var(--line-soft)', color: 'var(--ink)', fontWeight: 600 }}>{slotLabel(c.scheduleKey)}</td>
+                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid var(--line-soft)', color: full ? 'var(--err)' : 'var(--ok)', fontWeight: 700 }}>
                       {n}/{c.capacity}{full ? ' · Full' : ''}
                     </td>
-                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid #f0e9df', color: '#6b5b47' }}>{c.capacity}</td>
-                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid #f0e9df', color: '#9b8b77' }}>
+                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid var(--line-soft)', color: 'var(--ink-2)' }}>{c.capacity}</td>
+                    <td style={{ padding: '0.6rem 0.8rem', borderBottom: '1px solid var(--line-soft)', color: 'var(--ink-3)' }}>
                       {c.manualEnrolled != null ? 'Manual' : 'Automatic'}
                     </td>
                   </tr>

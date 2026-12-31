@@ -13,7 +13,7 @@ export default function AdminBookingPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Availability</h1>
+          <h1>Tutors &amp; availability</h1>
           <p className="lede">
             Instructors and their weekly slots, session credits, upcoming bookings, and placement tests.
           </p>

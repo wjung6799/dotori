@@ -20,6 +20,12 @@ const icon = (paths) =>
     );
   };
 
+export const SidebarIcon = icon(<path d="M4 5h16v14H4zM9.5 5v14" />);
+export const Globe = icon(
+  <path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" />,
+);
+export const UpDown = icon(<path d="m8 9 4-4 4 4M8 15l4 4 4-4" />);
+export const Write = icon(<path d="M19 12.5V19H5V5h6.5M10 14l.6-2.9L18 3.7l2.3 2.3-7.4 7.4z" />);
 export const ChevronRight = icon(<path d="m9 6 6 6-6 6" />);
 export const ChevronLeft = icon(<path d="m15 6-6 6 6 6" />);
 export const Plus = icon(<path d="M12 5v14M5 12h14" />);

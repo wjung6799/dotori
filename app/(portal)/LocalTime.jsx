@@ -13,7 +13,9 @@ export default function LocalTime({ iso, format = 'full' }) {
     const opts =
       format === 'date'
         ? { month: 'short', day: 'numeric', year: 'numeric' }
-        : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+        : format === 'day'
+          ? { month: 'short', day: 'numeric' }
+          : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
     setLabel(d.toLocaleString('en-US', opts));
   }, [iso, format]);
 

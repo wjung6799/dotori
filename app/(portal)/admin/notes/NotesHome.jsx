@@ -26,7 +26,7 @@ export default function NotesHome() {
           </p>
         </div>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => start({})}>
-          <Plus size={15} /> New note
+          <Plus size={15} /> New page
         </button>
       </div>
 

@@ -1,5 +1,7 @@
 import '@/app/(portal)/portal.css';
 import '@/components/workspace/workspace.css';
+import '@/app/(portal)/desk/desk.css';
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './studio.css';
 import { redirect } from 'next/navigation';
 import { Toaster } from '@/components/workspace/ui';
@@ -18,7 +20,7 @@ export default async function StudioLayout({ children }) {
   if (!(await getAdminUser())) redirect('/login?callbackUrl=/admin/website');
   return (
     <html lang="en">
-      <body suppressHydrationWarning>
+      <body className="desk" suppressHydrationWarning>
         <div className="ws studio-root">
           {children}
           <Toaster />

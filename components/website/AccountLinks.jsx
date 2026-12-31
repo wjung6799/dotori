@@ -3,7 +3,7 @@
 import { signOut } from 'next-auth/react';
 
 const HOME = {
-  admin: { href: '/admin/classes', label: 'toAdmin' },
+  admin: { href: '/admin/office', label: 'toAdmin' },
   tutor: { href: '/tutor', label: 'toDashboard' },
   family: { href: '/dashboard', label: 'toDashboard' },
 };

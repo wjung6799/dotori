@@ -22,12 +22,12 @@ export function useSite() {
  * given the second way. The screen can be one change behind (a name typed and, with the same click, a
  * button pressed), and a list built from the screen would take the name back.
  */
-export function SiteProvider({ initial, children }) {
+export function SiteProvider({ initial, start = { kind: 'page' }, children }) {
   const [site, setSite] = useState(initial);
   const [waiting, setWaiting] = useState(0);
   const [failed, setFailed] = useState(false);
   const [path, go] = useState('/');
-  const [panel, show] = useState({ kind: 'page' });
+  const [panel, show] = useState(start);
   // Counts up whenever the preview should be drawn again.
   const [drawn, setDrawn] = useState(0);
   const [inquiries, setInquiries] = useState(0);
