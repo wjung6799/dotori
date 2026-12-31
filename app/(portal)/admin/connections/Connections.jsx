@@ -35,13 +35,14 @@ export function CopyBox({ text, label }) {
 }
 
 const WAYS = [
+  ['chatgpt', 'ChatGPT'],
   ['claude', 'Claude app'],
   ['code', 'Claude Code'],
   ['key', 'Something else'],
 ];
 
 function HowTo({ url, onMakeKey }) {
-  const [way, setWay] = useState('claude');
+  const [way, setWay] = useState('chatgpt');
   return (
     <section className="card">
       <div className="card-head">
@@ -64,7 +65,35 @@ function HowTo({ url, onMakeKey }) {
         ))}
       </div>
       <div role="tabpanel" id="way-panel" aria-labelledby={`way-${way}`}>
-        {way === 'claude' ? (
+        {way === 'chatgpt' ? (
+          <>
+            <ol className="steps">
+              <li>
+                In ChatGPT on the web, open{' '}
+                <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">
+                  Plugins
+                </a>
+                , press the plus, and choose <strong>Add custom MCP server</strong>.
+              </li>
+              <li>
+                Name it Dotori, choose <strong>OAuth</strong>, and paste this as the Server URL:
+                <CopyBox text={url} label="the address" />
+              </li>
+              <li>
+                Choose <strong>Create as a plugin</strong> and connect. This site opens, and you choose what
+                ChatGPT may do.
+              </li>
+              <li>
+                In a new chat type <code>@</code>, pick Dotori, and say what you want. ChatGPT asks before it
+                changes something.
+              </li>
+            </ol>
+            <p className="muted small">
+              OpenAI offers this for ChatGPT Business, Enterprise and Edu. In a Business workspace an owner or
+              admin has to add it.
+            </p>
+          </>
+        ) : way === 'claude' ? (
           <ol className="steps">
             <li>
               In Claude, on the web or in the desktop app, open <strong>Settings</strong>, then{' '}
@@ -356,7 +385,8 @@ export default function Connections({ url }) {
         <div>
           <h1>AI connections</h1>
           <p className="lede">
-            Let Claude work with your notes and dashboards, and look up school records if you allow it.
+            Let ChatGPT or Claude work with your notes, dashboards and website, and look up school records if
+            you allow it.
           </p>
         </div>
       </div>

@@ -1,0 +1,201 @@
+{
+  "built-in-logo": {
+    "name": "dotori-logo",
+    "mime": "image/webp",
+    "width": 733,
+    "height": 702,
+    "url": "/assets/website/logo-733.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/logo-480.webp"
+      },
+      {
+        "w": 733,
+        "url": "/assets/website/logo-733.webp"
+      }
+    ]
+  },
+  "built-in-hero": {
+    "name": "acorn-friends",
+    "mime": "image/webp",
+    "width": 1536,
+    "height": 615,
+    "url": "/assets/website/hero-1536.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/hero-480.webp"
+      },
+      {
+        "w": 960,
+        "url": "/assets/website/hero-960.webp"
+      },
+      {
+        "w": 1536,
+        "url": "/assets/website/hero-1536.webp"
+      }
+    ]
+  },
+  "built-in-values": {
+    "name": "core-values",
+    "mime": "image/webp",
+    "width": 1152,
+    "height": 613,
+    "url": "/assets/website/values-1152.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/values-480.webp"
+      },
+      {
+        "w": 960,
+        "url": "/assets/website/values-960.webp"
+      },
+      {
+        "w": 1152,
+        "url": "/assets/website/values-1152.webp"
+      }
+    ]
+  },
+  "built-in-yesol": {
+    "name": "yesol-jung",
+    "mime": "image/webp",
+    "width": 1080,
+    "height": 1440,
+    "url": "/assets/website/yesol-1080.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/yesol-480.webp"
+      },
+      {
+        "w": 960,
+        "url": "/assets/website/yesol-960.webp"
+      },
+      {
+        "w": 1080,
+        "url": "/assets/website/yesol-1080.webp"
+      }
+    ]
+  },
+  "built-in-won": {
+    "name": "won-jung",
+    "mime": "image/webp",
+    "width": 676,
+    "height": 1200,
+    "url": "/assets/website/won-676.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/won-480.webp"
+      },
+      {
+        "w": 676,
+        "url": "/assets/website/won-676.webp"
+      }
+    ]
+  },
+  "built-in-brooke": {
+    "name": "brooke-tolar",
+    "mime": "image/webp",
+    "width": 800,
+    "height": 860,
+    "url": "/assets/website/brooke-800.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/brooke-480.webp"
+      },
+      {
+        "w": 800,
+        "url": "/assets/website/brooke-800.webp"
+      }
+    ]
+  },
+  "built-in-alexander": {
+    "name": "alexander-cho",
+    "mime": "image/webp",
+    "width": 688,
+    "height": 892,
+    "url": "/assets/website/alexander-688.webp",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/assets/website/alexander-480.webp"
+      },
+      {
+        "w": 688,
+        "url": "/assets/website/alexander-688.webp"
+      }
+    ]
+  },
+  "built-in-acorn": {
+    "name": "Acorn icon",
+    "mime": "image/webp",
+    "width": 256,
+    "height": 256,
+    "url": "/assets/website/acorn-256.webp",
+    "sizes": [
+      {
+        "w": 256,
+        "url": "/assets/website/acorn-256.webp"
+      }
+    ]
+  },
+  "built-in-sprout": {
+    "name": "Sprout icon",
+    "mime": "image/webp",
+    "width": 256,
+    "height": 256,
+    "url": "/assets/website/sprout-256.webp",
+    "sizes": [
+      {
+        "w": 256,
+        "url": "/assets/website/sprout-256.webp"
+      }
+    ]
+  },
+  "built-in-sapling": {
+    "name": "Sapling icon",
+    "mime": "image/webp",
+    "width": 256,
+    "height": 256,
+    "url": "/assets/website/sapling-256.webp",
+    "sizes": [
+      {
+        "w": 256,
+        "url": "/assets/website/sapling-256.webp"
+      }
+    ]
+  },
+  "built-in-oak": {
+    "name": "Oak icon",
+    "mime": "image/webp",
+    "width": 256,
+    "height": 256,
+    "url": "/assets/website/oak-256.webp",
+    "sizes": [
+      {
+        "w": 256,
+        "url": "/assets/website/oak-256.webp"
+      }
+    ]
+  },
+  "built-in-calendar": {
+    "name": "dotori_calendar_2026-27.pdf",
+    "mime": "application/pdf",
+    "width": null,
+    "height": null,
+    "url": "/assets/pdf/dotori_calendar_2026-27.pdf",
+    "sizes": []
+  },
+  "built-in-camp": {
+    "name": "summer_camp_info.pdf",
+    "mime": "application/pdf",
+    "width": null,
+    "height": null,
+    "url": "/assets/pdf/summer_camp_info.pdf",
+    "sizes": []
+  }
+}

@@ -7,17 +7,17 @@ export default function AccessChoices({ access, onChange }) {
       <label>
         <input type="checkbox" checked disabled readOnly />
         <span>
-          <strong>Read notes and dashboards</strong>
+          <strong>Read notes, dashboards and the website</strong>
           <small>Always included.</small>
         </span>
       </label>
       <label>
         <input type="checkbox" checked={access.write} onChange={set('write')} />
         <span>
-          <strong>Write notes and draft dashboards</strong>
+          <strong>Write notes, and draft dashboards and website changes</strong>
           <small>
-            Every change to a note can be undone. A dashboard it makes stays a draft until one of you
-            publishes it.
+            Every change to a note can be undone. What it does to a dashboard or the website stays a draft
+            until one of you publishes it.
           </small>
         </span>
       </label>

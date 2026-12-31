@@ -1,0 +1,30 @@
+/* The editor's frame only. Visitors never load this. */
+[data-block] {
+  position: relative;
+  cursor: pointer;
+}
+[data-block]::after {
+  position: absolute;
+  z-index: 9;
+  inset: -10px 0;
+  border: 2px solid transparent;
+  content: "";
+  pointer-events: none;
+}
+.s-section[data-type="hero"][data-block]::after {
+  inset: 0;
+}
+[data-block]:hover::after {
+  border-color: rgb(31 107 87 / 0.4);
+}
+[data-block][data-selected]::after {
+  border-color: rgb(31 107 87);
+}
+.s-missing {
+  display: grid;
+  min-height: 160px;
+  place-items: center;
+  border: 2px dashed rgb(128 128 128 / 0.5);
+  color: rgb(110 110 110);
+  font-size: 0.9375rem;
+}
